@@ -7,7 +7,6 @@
 **A free and open source SSH client for Linux.**<br/>
 Save your servers, connect in one click, move files over SFTP, run tunnels, reuse snippets and find any command you ran before.
 
-[![Build](https://github.com/ashraful3ra/keyport/actions/workflows/build.yml/badge.svg)](https://github.com/ashraful3ra/keyport/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/ashraful3ra/keyport?color=17c8ae)](https://github.com/ashraful3ra/keyport/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-17c8ae)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Linux-17c8ae)

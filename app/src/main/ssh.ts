@@ -19,8 +19,9 @@ export function send(channel: string, payload: unknown): void {
 const pendingPrompts = new Map<string, (accept: boolean) => void>()
 
 export function answerHostKey(promptId: string, accept: boolean): void {
-  pendingPrompts.get(promptId)?.(accept)
+  const answer = pendingPrompts.get(promptId)
   pendingPrompts.delete(promptId)
+  answer?.(accept)
 }
 
 /** OpenSSH style fingerprint: SHA256:<base64 without padding> */
@@ -37,14 +38,17 @@ function keyTypeOf(key: Buffer): string {
   }
 }
 
-function verifyHostKey(host: string, port: number, key: Buffer, cb: (ok: boolean) => void): void {
+function verifyHostKey(host: string, port: number, key: Buffer, cb: (ok: boolean) => void): (() => void) | undefined {
   const fp = fingerprint(key)
   const keyType = keyTypeOf(key)
   const known = vault
     .all()
     .find((i): i is KnownHost => i.type === 'knownhost' && i.host === host && i.port === port)
 
-  if (known && known.fingerprint === fp) return cb(true)
+  if (known && known.fingerprint === fp) {
+    cb(true)
+    return
+  }
 
   const prompt: HostKeyPrompt = {
     promptId: randomUUID(),
@@ -69,6 +73,9 @@ function verifyHostKey(host: string, port: number, key: Buffer, cb: (ok: boolean
     cb(accept)
   })
   send('ssh:hostkey', prompt)
+  return () => {
+    if (pendingPrompts.delete(prompt.promptId)) send('ssh:hostkey-dismissed', prompt.promptId)
+  }
 }
 
 // ---------- connecting ----------
@@ -98,9 +105,11 @@ export function targetFromHost(host: Host, oneTimePassword?: string): Target {
 }
 
 /** Opens an authenticated SSH connection. Rejects with a readable message. */
-export function connectClient(t: Target): Promise<Client> {
+export function connectClient(t: Target, signal?: AbortSignal): Promise<Client> {
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted()
     const client = new Client()
+    let dismissPrompt: (() => void) | undefined
     const config: ConnectConfig = {
       host: t.address,
       port: t.port,
@@ -109,7 +118,11 @@ export function connectClient(t: Target): Promise<Client> {
       keepaliveInterval: (t.keepAlive ?? 30) * 1000,
       keepaliveCountMax: 3,
       tryKeyboard: true,
-      hostVerifier: (key: Buffer, cb: (ok: boolean) => void) => verifyHostKey(t.address, t.port, key, cb)
+      hostVerifier: (key: Buffer, cb: (ok: boolean) => void) => {
+        if (signal?.aborted) return cb(false)
+        dismissPrompt?.()
+        dismissPrompt = verifyHostKey(t.address, t.port, key, cb)
+      }
     } as ConnectConfig
 
     if (t.auth === 'password') {
@@ -132,26 +145,35 @@ export function connectClient(t: Target): Promise<Client> {
     })
 
     let settled = false
+    function finish(): boolean {
+      if (settled) return false
+      settled = true
+      signal?.removeEventListener('abort', abort)
+      dismissPrompt?.()
+      return true
+    }
+    function abort(): void {
+      if (!finish()) return
+      reject(new Error('SSH connection cancelled.'))
+      client.destroy()
+    }
+
     client.once('ready', () => {
-      settled = true
-      resolve(client)
+      if (finish()) resolve(client)
     })
-    client.once('error', (err: Error & { level?: string }) => {
-      if (settled) return
-      settled = true
-      reject(new Error(humanError(err)))
+    client.on('error', (err: Error & { level?: string }) => {
+      if (finish()) reject(new Error(humanError(err)))
     })
     client.once('close', () => {
-      if (!settled) {
-        settled = true
-        reject(new Error('Connection closed by the server.'))
-      }
+      dismissPrompt?.()
+      if (finish()) reject(new Error('Connection closed by the server.'))
     })
+    signal?.addEventListener('abort', abort, { once: true })
 
     try {
       client.connect(config)
     } catch (err) {
-      reject(new Error(humanError(err as Error)))
+      if (finish()) reject(new Error(humanError(err as Error)))
     }
   })
 }

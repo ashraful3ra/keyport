@@ -6,10 +6,11 @@ import type { ForwardState, Host, PortForward } from '@shared/types'
 
 interface Running {
   client: Client
-  server?: Server
+  signal: AbortSignal
   sockets: Set<Socket>
 }
 
+const attempts = new Map<string, { controller: AbortController; hostId: string }>()
 const running = new Map<string, Running>()
 const states = new Map<string, ForwardState>()
 
@@ -23,38 +24,49 @@ export function listStates(): ForwardState[] {
 }
 
 export async function startForward(forwardId: string): Promise<void> {
-  if (running.has(forwardId)) return
+  if (attempts.has(forwardId)) return
   const rule = vault.get<PortForward>(forwardId)
-  if (!rule) throw new Error('Port forwarding rule not found.')
+  if (rule?.type !== 'forward') throw new Error('Port forwarding rule not found.')
   const host = vault.get<Host>(rule.hostId)
-  if (!host) throw new Error('The host of this rule was deleted.')
-
-  setState({ forwardId, status: 'starting' })
-  let client: Client
-  try {
-    client = await connectClient(targetFromHost(host))
-  } catch (err) {
-    setState({ forwardId, status: 'error', message: (err as Error).message })
-    return
+  if (host?.type !== 'host') throw new Error('The host of this rule was deleted.')
+  if (!validPort(rule.bindPort) || (rule.kind !== 'dynamic' && !validPort(rule.destPort))) {
+    throw new Error('Tunnel ports must be whole numbers between 1 and 65535.')
   }
-  const r: Running = { client, sockets: new Set() }
-  running.set(forwardId, r)
-  client.on('close', () => {
-    if (running.get(forwardId) === r) {
-      cleanup(forwardId)
-      setState({ forwardId, status: 'error', message: 'SSH connection dropped.' })
-    }
-  })
+
+  const controller = new AbortController()
+  const { signal } = controller
+  const attempt = { controller, hostId: rule.hostId }
+  attempts.set(forwardId, attempt)
+  setState({ forwardId, status: 'starting' })
+
+  const fail = (message: string): void => {
+    if (attempts.get(forwardId) !== attempt) return
+    cleanup(forwardId)
+    setState({ forwardId, status: 'error', message })
+  }
 
   try {
+    const client = await connectClient(targetFromHost(host), signal)
+    if (signal.aborted) {
+      client.end()
+      return
+    }
+    const r: Running = { client, signal, sockets: new Set() }
+    running.set(forwardId, r)
+    client.on('close', () => fail('SSH connection dropped.'))
+    client.on('error', (err) => fail(err.message))
+
     if (rule.kind === 'local') await startLocal(rule, r)
     else if (rule.kind === 'remote') await startRemote(rule, r)
     else await startDynamic(rule, r)
-    setState({ forwardId, status: 'running' })
+    if (!signal.aborted) setState({ forwardId, status: 'running' })
   } catch (err) {
-    cleanup(forwardId)
-    setState({ forwardId, status: 'error', message: (err as Error).message })
+    fail((err as Error).message)
   }
+}
+
+function validPort(port: number | undefined): boolean {
+  return port !== undefined && Number.isInteger(port) && port >= 1 && port <= 65535
 }
 
 export function stopForward(forwardId: string): void {
@@ -62,25 +74,39 @@ export function stopForward(forwardId: string): void {
   setState({ forwardId, status: 'stopped' })
 }
 
+export function stopForHost(hostId: string): void {
+  for (const [id, attempt] of attempts) {
+    if (attempt.hostId === hostId) stopForward(id)
+  }
+}
+
 export function stopAll(): void {
-  for (const id of [...running.keys()]) cleanup(id)
+  for (const id of attempts.keys()) cleanup(id)
 }
 
 function cleanup(forwardId: string): void {
+  const attempt = attempts.get(forwardId)
+  attempts.delete(forwardId)
   const r = running.get(forwardId)
-  if (!r) return
   running.delete(forwardId)
-  for (const s of r.sockets) s.destroy()
-  r.server?.close()
+  attempt?.controller.abort()
+  if (!r) return
+  for (const sock of r.sockets) sock.destroy()
   r.client.end()
 }
 
-function listen(server: Server, port: number, address: string): Promise<void> {
+function listen(server: Server, port: number, host: string, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    server.once('error', (e: NodeJS.ErrnoException) =>
+    const abort = () => reject(new Error('Tunnel cancelled.'))
+    signal.addEventListener('abort', abort, { once: true })
+    server.on('error', (e: NodeJS.ErrnoException) => {
+      signal.removeEventListener('abort', abort)
       reject(new Error(e.code === 'EADDRINUSE' ? `Port ${port} is already in use.` : e.code === 'EACCES' ? `Port ${port} needs root (use a port above 1024).` : e.message))
-    )
-    server.listen(port, address, () => resolve())
+    })
+    server.listen({ port, host, signal }, () => {
+      signal.removeEventListener('abort', abort)
+      resolve()
+    })
   })
 }
 
@@ -93,26 +119,38 @@ function track(r: Running, sock: Socket): void {
 /** -L: local port → remote destination */
 async function startLocal(rule: PortForward, r: Running): Promise<void> {
   const server = createServer((sock) => {
+    if (r.signal.aborted) return sock.destroy()
     track(r, sock)
-    r.client.forwardOut(sock.remoteAddress ?? '127.0.0.1', sock.remotePort ?? 0, rule.destAddress!, rule.destPort!, (err, ch) => {
-      if (err) return sock.destroy()
-      sock.pipe(ch).pipe(sock)
-      ch.on('close', () => sock.destroy())
-    })
+    try {
+      r.client.forwardOut(sock.remoteAddress ?? '127.0.0.1', sock.remotePort ?? 0, rule.destAddress!, rule.destPort!, (err, ch) => {
+        if (err) return sock.destroy()
+        if (sock.destroyed) return ch.destroy()
+        ch.on('error', () => sock.destroy())
+        sock.pipe(ch).pipe(sock)
+        ch.on('close', () => sock.destroy())
+      })
+    } catch {
+      sock.destroy()
+    }
   })
-  r.server = server
-  await listen(server, rule.bindPort, rule.bindAddress || '127.0.0.1')
+  await listen(server, rule.bindPort, rule.bindAddress || '127.0.0.1', r.signal)
 }
 
 /** -R: server port → local destination */
 function startRemote(rule: PortForward, r: Running): Promise<void> {
   return new Promise((resolve, reject) => {
+    const abort = () => reject(new Error('Tunnel cancelled.'))
+    r.signal.addEventListener('abort', abort, { once: true })
     r.client.forwardIn(rule.bindAddress || '127.0.0.1', rule.bindPort, (err) => {
+      r.signal.removeEventListener('abort', abort)
+      if (r.signal.aborted) return
       if (err) return reject(new Error(`Server refused remote forwarding: ${err.message}`))
-      r.client.on('tcp connection', (_info, accept) => {
+      r.client.on('tcp connection', (_info, accept, rejectConnection) => {
+        if (r.signal.aborted) return rejectConnection()
         const ch = accept()
         const sock = netConnect(rule.destPort!, rule.destAddress || '127.0.0.1')
         track(r, sock)
+        ch.on('error', () => sock.destroy())
         sock.pipe(ch).pipe(sock)
         ch.on('close', () => sock.destroy())
       })
@@ -124,47 +162,105 @@ function startRemote(rule: PortForward, r: Running): Promise<void> {
 /** -D: SOCKS5 proxy (no auth, CONNECT only) */
 async function startDynamic(rule: PortForward, r: Running): Promise<void> {
   const server = createServer((sock) => {
+    if (r.signal.aborted) return sock.destroy()
     track(r, sock)
-    sock.once('data', (greeting: Buffer) => {
-      if (greeting[0] !== 0x05) return sock.destroy()
-      sock.write(Buffer.from([0x05, 0x00]))
-      sock.once('data', (req: Buffer) => {
-        if (req[0] !== 0x05 || req[1] !== 0x01) {
-          sock.end(Buffer.from([0x05, 0x07, 0x00, 0x01, 0, 0, 0, 0, 0, 0]))
+    let buffer = Buffer.alloc(0)
+    let greeted = false
+    const reply = (status: number) => Buffer.from([5, status, 0, 1, 0, 0, 0, 0, 0, 0])
+    const expire = () => sock.destroy()
+    sock.setTimeout(15000)
+    sock.once('timeout', expire)
+    sock.on('data', onData)
+
+    function onData(chunk: Buffer): void {
+      buffer = Buffer.concat([buffer, chunk])
+      if (!greeted) {
+        if (buffer.length < 2) return
+        if (buffer[0] !== 5) {
+          sock.destroy()
           return
         }
-        let host: string
-        let offset: number
-        const atyp = req[3]
-        if (atyp === 0x01) {
-          host = [...req.subarray(4, 8)].join('.')
-          offset = 8
-        } else if (atyp === 0x03) {
-          const len = req[4]
-          host = req.subarray(5, 5 + len).toString()
-          offset = 5 + len
-        } else if (atyp === 0x04) {
-          const parts: string[] = []
-          for (let i = 0; i < 16; i += 2) parts.push(req.readUInt16BE(4 + i).toString(16))
-          host = parts.join(':')
-          offset = 20
-        } else {
-          sock.end(Buffer.from([0x05, 0x08, 0x00, 0x01, 0, 0, 0, 0, 0, 0]))
+        const greetingLength = 2 + buffer[1]
+        if (buffer.length < greetingLength) return
+        if (!buffer.subarray(2, greetingLength).includes(0)) {
+          sock.end(Buffer.from([5, 255]))
           return
         }
-        const port = req.readUInt16BE(offset)
+        sock.write(Buffer.from([5, 0]))
+        greeted = true
+        buffer = buffer.subarray(greetingLength)
+      }
+
+      if (buffer.length < 4) return
+      if (buffer[0] !== 5 || buffer[2] !== 0) {
+        sock.end(reply(1))
+        return
+      }
+      if (buffer[1] !== 1) {
+        sock.end(reply(7))
+        return
+      }
+
+      const addressType = buffer[3]
+      let portOffset: number
+      if (addressType === 1) portOffset = 8
+      else if (addressType === 4) portOffset = 20
+      else if (addressType === 3) {
+        if (buffer.length < 5) return
+        if (buffer[4] === 0) {
+          sock.end(reply(8))
+          return
+        }
+        portOffset = 5 + buffer[4]
+      } else {
+        sock.end(reply(8))
+        return
+      }
+      if (buffer.length < portOffset + 2) return
+
+      const port = buffer.readUInt16BE(portOffset)
+      if (!validPort(port)) {
+        sock.end(reply(1))
+        return
+      }
+
+      let host: string
+      if (addressType === 1) host = [...buffer.subarray(4, 8)].join('.')
+      else if (addressType === 3) host = buffer.toString('utf8', 5, portOffset)
+      else {
+        const parts: string[] = []
+        for (let offset = 4; offset < portOffset; offset += 2) {
+          parts.push(buffer.readUInt16BE(offset).toString(16))
+        }
+        host = parts.join(':')
+      }
+
+      sock.pause()
+      sock.off('data', onData)
+      const remaining = buffer.subarray(portOffset + 2)
+      buffer = Buffer.alloc(0)
+      try {
         r.client.forwardOut('127.0.0.1', 0, host, port, (err, ch) => {
           if (err) {
-            sock.end(Buffer.from([0x05, 0x05, 0x00, 0x01, 0, 0, 0, 0, 0, 0]))
+            sock.end(reply(5))
             return
           }
-          sock.write(Buffer.from([0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]))
-          sock.pipe(ch).pipe(sock)
+          if (sock.destroyed) {
+            ch.destroy()
+            return
+          }
+          ch.on('error', () => sock.destroy())
           ch.on('close', () => sock.destroy())
+          sock.setTimeout(0)
+          sock.off('timeout', expire)
+          sock.write(reply(0))
+          if (remaining.length) ch.write(remaining)
+          sock.pipe(ch).pipe(sock)
         })
-      })
-    })
+      } catch {
+        sock.end(reply(1))
+      }
+    }
   })
-  r.server = server
-  await listen(server, rule.bindPort, rule.bindAddress || '127.0.0.1')
+  await listen(server, rule.bindPort, rule.bindAddress || '127.0.0.1', r.signal)
 }

@@ -46,23 +46,10 @@ function runIn(e: HistoryEntry, tabId: string, enter: boolean): void {
 function runItems(e: HistoryEntry): (MenuItem | 'divider')[] {
   const items: (MenuItem | 'divider')[] = terminals.value.map((t) => ({ label: `Run in ${t.title}`, icon: Play, action: () => runIn(e, t.id, true) }))
   if (e.hostId && vault.get(e.hostId)) {
-    items.push({ label: `Open ${e.hostLabel} and run`, icon: Server, action: () => openAndRun(e) })
+    items.push({ label: `Open ${e.hostLabel} and run`, icon: Server, action: () => tabs.openHost(e.hostId, 'ssh', e.command) })
   }
   if (!items.length) items.push({ label: 'Open a terminal first', disabled: true, action: () => {} })
   return items
-}
-
-async function openAndRun(e: HistoryEntry): Promise<void> {
-  await tabs.openHost(e.hostId)
-  const tab = tabs.active
-  if (!tab) return
-  // send once the session is connected
-  const stop = setInterval(() => {
-    if (tab.status === 'connected') {
-      clearInterval(stop)
-      setTimeout(() => api.session.write(tab.sessionId, e.command + '\r'), 400)
-    } else if (tab.status === 'error' || !tabs.tabs.includes(tab)) clearInterval(stop)
-  }, 200)
 }
 
 async function copy(e: HistoryEntry): Promise<void> {

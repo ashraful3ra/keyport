@@ -44,8 +44,9 @@ function resolveTarget(opts: ConnectOptions): { target: Target; host?: Host } {
 }
 
 function markConnected(host?: Host): void {
-  if (!host) return
-  vault.upsert({ ...host, lastConnectedAt: Date.now() })
+  const current = vault.get<Host>(host?.id)
+  if (current?.type !== 'host') return
+  vault.upsert({ type: 'host', id: current.id, lastConnectedAt: Date.now() })
   send('vault:changed', null)
 }
 
@@ -65,6 +66,10 @@ export async function openSsh(opts: ConnectOptions): Promise<void> {
     s.client = client
 
     client.shell({ term: 'xterm-256color', cols: opts.cols, rows: opts.rows }, (err, stream) => {
+      if (s.closed) {
+        stream?.close()
+        return
+      }
       if (err) {
         status(s.id, 'error', err.message)
         return client.end()
@@ -162,17 +167,22 @@ export async function openSftp(opts: ConnectOptions): Promise<string> {
     const { target, host } = resolveTarget(opts)
     const client = await connectClient(target)
     s.client = client
-    s.sftp = await new Promise<SFTPWrapper>((res, rej) => client.sftp((e, w) => (e ? rej(e) : res(w))))
+    if (s.closed) throw new Error('SFTP session was closed.')
     client.on('close', () => {
       if (!s.closed) status(s.id, 'closed', 'Connection closed.')
       s.closed = true
     })
+    s.sftp = await new Promise<SFTPWrapper>((res, rej) => client.sftp((e, w) => (e ? rej(e) : res(w))))
+    if (s.closed) throw new Error('SFTP session was closed.')
     const home = await new Promise<string>((res) => s.sftp!.realpath('.', (e, p) => res(e ? '/' : p)))
+    if (s.closed) throw new Error('SFTP session was closed.')
     status(s.id, 'connected')
     markConnected(host)
     return home
   } catch (err) {
-    status(s.id, 'error', (err as Error).message)
+    s.client?.end()
+    if (!s.closed) status(s.id, 'error', (err as Error).message)
+    s.closed = true
     sessions.delete(s.id)
     throw err
   }

@@ -24,6 +24,8 @@ class Vault {
   private saveTimer: NodeJS.Timeout | null = null
   private dirty = false
   private writing: Promise<void> = Promise.resolve()
+  private writesInProgress = 0
+  private migratePlain = false
   encrypted = false
 
   private get encPath(): string {
@@ -37,38 +39,40 @@ class Vault {
     this.dir = app.getPath('userData')
     mkdirSync(this.dir, { recursive: true, mode: 0o700 })
     this.encrypted = await this.canEncrypt()
+    this.migratePlain = false
 
-    let raw: string | null = null
-    let reEncrypt = false
-    try {
-      if (existsSync(this.encPath) && this.encrypted) {
-        const res = await safeStorage.decryptStringAsync(readFileSync(this.encPath))
-        raw = res.result
-        reEncrypt = res.shouldReEncrypt
-      } else if (existsSync(this.plainPath)) {
-        reEncrypt = this.encrypted
-        raw = readFileSync(this.plainPath, 'utf8')
+    let raw: string
+    let reEncrypt: boolean
+    if (existsSync(this.encPath)) {
+      if (!this.encrypted) throw new Error('Unlock your system keyring to open the saved vault.')
+      const result = await safeStorage.decryptStringAsync(readFileSync(this.encPath))
+      if (!result.result) {
+        throw new Error('The system keyring could not unlock the saved vault.')
       }
-    } catch (err) {
-      console.error('[vault] could not read vault, starting empty', err)
-      const broken = existsSync(this.encPath) ? this.encPath : this.plainPath
-      if (existsSync(broken)) renameSync(broken, `${broken}.broken-${Date.now()}`)
+      raw = result.result
+      reEncrypt = result.shouldReEncrypt
+    } else if (existsSync(this.plainPath)) {
+      raw = readFileSync(this.plainPath, 'utf8')
+      reEncrypt = this.encrypted
+      this.migratePlain = reEncrypt
+    } else {
+      return
     }
 
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<VaultFile>
-      this.data = {
-        version: 1,
-        items: parsed.items ?? {},
-        history: parsed.history ?? [],
-        settings: {
-          ...structuredClone(DEFAULT_SETTINGS),
-          ...parsed.settings,
-          sync: { ...DEFAULT_SETTINGS.sync, ...parsed.settings?.sync }
-        }
+    const parsed = JSON.parse(raw) as Partial<VaultFile> | null
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.version !== 1) {
+      throw new Error('The saved vault has an unsupported format.')
+    }
+    this.data = {
+      version: 1,
+      items: parsed.items ?? {},
+      history: parsed.history ?? [],
+      settings: {
+        ...structuredClone(DEFAULT_SETTINGS),
+        ...parsed.settings,
+        sync: { ...DEFAULT_SETTINGS.sync, ...parsed.settings?.sync }
       }
     }
-    // Key rotated, or a keyring became available: write it again encrypted.
     if (reEncrypt) {
       this.dirty = true
       await this.flush()
@@ -88,11 +92,13 @@ class Vault {
   private scheduleSave(): void {
     this.dirty = true
     if (this.saveTimer) clearTimeout(this.saveTimer)
-    this.saveTimer = setTimeout(() => void this.flush(), 150)
+    this.saveTimer = setTimeout(() => {
+      void this.flush().catch((err) => console.error('[vault] save failed', err))
+    }, 150)
   }
 
   get hasPendingWrites(): boolean {
-    return this.dirty
+    return this.dirty || this.writesInProgress > 0
   }
 
   /** Writes the vault atomically. Calls are serialized so writes never interleave. */
@@ -101,7 +107,8 @@ class Vault {
       clearTimeout(this.saveTimer)
       this.saveTimer = null
     }
-    this.writing = this.writing.then(async () => {
+    this.writesInProgress++
+    this.writing = this.writing.catch(() => {}).then(async () => {
       if (!this.dirty) return
       this.dirty = false
       const json = JSON.stringify(this.data)
@@ -111,11 +118,16 @@ class Vault {
       writeFileSync(tmp, body, { mode: 0o600 })
       renameSync(tmp, target)
       chmodSync(target, 0o600)
-      // Never leave an old plain copy next to an encrypted vault.
-      if (this.encrypted && existsSync(this.plainPath)) rmSync(this.plainPath)
+      // Retire only the plaintext file this session migrated.
+      if (this.migratePlain) {
+        rmSync(this.plainPath, { force: true })
+        this.migratePlain = false
+      }
     }).catch((err) => {
       this.dirty = true
-      console.error('[vault] save failed', err)
+      throw err
+    }).finally(() => {
+      this.writesInProgress--
     })
     return this.writing
   }

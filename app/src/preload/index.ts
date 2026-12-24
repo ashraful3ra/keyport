@@ -12,6 +12,7 @@ const EVENTS = new Set([
   'session:data',
   'session:status',
   'ssh:hostkey',
+  'ssh:hostkey-dismissed',
   'sftp:progress',
   'forward:state',
   'vault:changed',

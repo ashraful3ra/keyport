@@ -1,7 +1,7 @@
 {
   "name": "keyport",
   "productName": "KeyPort",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Open source SSH client with end-to-end encrypted cloud sync",
   "main": "./out/main/index.js",
   "author": {

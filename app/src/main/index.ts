@@ -76,6 +76,9 @@ function registerIpc(): void {
     return saved
   })
   handle('vault:remove', (id: string) => {
+    const item = vault.get<VaultItem>(id)
+    if (item?.type === 'host') forwards.stopForHost(id)
+    else if (item?.type === 'forward') forwards.stopForward(id)
     vault.remove(id)
     win?.webContents.send('vault:changed', null)
   })
@@ -209,19 +212,62 @@ if (!single) {
   })
 
   app.whenReady().then(async () => {
-    await vault.load()
+    while (true) {
+      try {
+        await vault.load()
+        break
+      } catch (err) {
+        console.error('[vault] could not load', err)
+        const { response } = await dialog.showMessageBox({
+          type: 'error',
+          title: 'KeyPort',
+          message: 'Could not open the saved vault.',
+          detail: 'Unlock your system keyring and retry. If the problem persists, keep a copy of your vault files for recovery.',
+          buttons: ['Retry', 'Quit'],
+          defaultId: 0,
+          cancelId: 1
+        })
+        if (response !== 0) {
+          app.exit()
+          return
+        }
+      }
+    }
     registerIpc()
     createWindow()
   })
 
   app.on('window-all-closed', () => app.quit())
+  let finishingQuit = false
   app.on('before-quit', (e) => {
     sessions.closeAll()
     forwards.stopAll()
-    // Finish the last vault write before the process exits.
-    if (vault.hasPendingWrites) {
-      e.preventDefault()
-      void vault.flush().finally(() => app.quit())
-    }
+    if (!finishingQuit && !vault.hasPendingWrites) return
+    e.preventDefault()
+    if (finishingQuit) return
+    finishingQuit = true
+    void (async () => {
+      while (vault.hasPendingWrites) {
+        try {
+          await vault.flush()
+        } catch (err) {
+          console.error('[vault] save failed', err)
+          const { response } = await dialog.showMessageBox({
+            type: 'error',
+            title: 'KeyPort',
+            message: 'Could not save the vault.',
+            buttons: ['Retry', 'Quit without saving'],
+            defaultId: 0,
+            cancelId: 1
+          })
+          if (response !== 0) {
+            app.exit()
+            return
+          }
+        }
+      }
+      finishingQuit = false
+      app.quit()
+    })()
   })
 }

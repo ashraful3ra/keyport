@@ -27,6 +27,7 @@ export const useTabs = defineStore('tabs', () => {
   const activeId = ref<string>('vault')
   const active = computed(() => tabs.value.find((t) => t.id === activeId.value) ?? null)
   let listening = false
+  const commandsOnConnect = new Map<string, string>()
 
   function listen(): void {
     if (listening) return
@@ -36,6 +37,12 @@ export const useTabs = defineStore('tabs', () => {
       if (!tab) return
       tab.status = e.status
       tab.message = e.message
+      if (e.status === 'connecting') return
+      const command = commandsOnConnect.get(e.sessionId)
+      commandsOnConnect.delete(e.sessionId)
+      if (e.status === 'connected' && command !== undefined) {
+        api.session.write(e.sessionId, command + '\r')
+      }
     })
   }
 
@@ -70,7 +77,7 @@ export const useTabs = defineStore('tabs', () => {
     return {}
   }
 
-  async function openHost(hostId: string, kind: 'ssh' | 'sftp' = 'ssh'): Promise<void> {
+  async function openHost(hostId: string, kind: 'ssh' | 'sftp' = 'ssh', commandOnConnect?: string): Promise<void> {
     listen()
     const host = useVault().get<Host>(hostId)
     if (!host) return
@@ -86,6 +93,9 @@ export const useTabs = defineStore('tabs', () => {
       hostId: host.id,
       status: 'connecting',
       password: extra.password
+    }
+    if (kind === 'ssh' && commandOnConnect !== undefined) {
+      commandsOnConnect.set(tab.sessionId, commandOnConnect)
     }
     tabs.value.push(tab)
     activeId.value = tab.id
@@ -131,6 +141,7 @@ export const useTabs = defineStore('tabs', () => {
   function reconnect(id: string): void {
     const tab = tabs.value.find((t) => t.id === id)
     if (!tab) return
+    commandsOnConnect.delete(tab.sessionId)
     void api.session.close(tab.sessionId)
     tab.sessionId = uid()
     tab.status = 'connecting'
@@ -144,6 +155,7 @@ export const useTabs = defineStore('tabs', () => {
       const ok = await useUi().confirm('Close this session?', `The connection to ${tab.title} will be closed.`, 'Close')
       if (!ok) return
     }
+    commandsOnConnect.delete(tab.sessionId)
     void api.session.close(tab.sessionId)
     const idx = tabs.value.indexOf(tab)
     tabs.value.splice(idx, 1)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { Fingerprint, ShieldAlert } from 'lucide-vue-next'
 import { api } from '@/lib/api'
 import { useUi } from '@/stores/ui'
@@ -8,9 +8,17 @@ import type { HostKeyPrompt } from '@shared/types'
 const ui = useUi()
 const prompt = computed(() => ui.hostKeyPrompts[0])
 
+const unsubscribe: (() => void)[] = []
 onMounted(() => {
-  api.on('ssh:hostkey', (p: HostKeyPrompt) => ui.hostKeyPrompts.push(p))
+  unsubscribe.push(
+    api.on('ssh:hostkey', (p: HostKeyPrompt) => ui.hostKeyPrompts.push(p)),
+    api.on('ssh:hostkey-dismissed', (id: string) => {
+      const index = ui.hostKeyPrompts.findIndex((p) => p.promptId === id)
+      if (index >= 0) ui.hostKeyPrompts.splice(index, 1)
+    })
+  )
 })
+onBeforeUnmount(() => unsubscribe.forEach((off) => off()))
 
 async function answer(accept: boolean): Promise<void> {
   const p = ui.hostKeyPrompts.shift()

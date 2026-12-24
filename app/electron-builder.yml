@@ -1,0 +1,82 @@
+appId: app.keyport.KeyPort
+productName: KeyPort
+copyright: Copyright © 2026 Ashraful Islam
+
+directories:
+  buildResources: build
+  output: dist
+
+files:
+  - out/**
+  - resources/**
+  - package.json
+  - "!**/*.map"
+  - "!**/node_modules/*/{CHANGELOG.md,README.md,readme.md,test,tests,__tests__,docs,example,examples}"
+  - "!**/node_modules/**/*.{c,cc,cpp,h,gyp,gypi,o,a,mk,lib,pdb,tlog,ilk}"
+  - "!**/node_modules/**/build/Release/obj.target/**"
+  - "!**/node_modules/**/build/Release/.deps/**"
+  - "!**/node_modules/node-pty/prebuilds/{darwin,win32}-*/**"
+  - "!**/node_modules/node-pty/third_party/**"
+  - "!**/node_modules/node-pty/deps/**"
+  - "!**/node_modules/ssh2/lib/protocol/crypto/build/**"
+
+asarUnpack:
+  - resources/**
+
+# Native modules are built with Zig against glibc 2.28 (scripts/build-native-linux.sh)
+# so one build runs on AlmaLinux/RHEL 8+, Ubuntu 20.04+, Debian 11+ and Fedora.
+npmRebuild: false
+afterPack: build/after-pack.cjs
+
+linux:
+  executableName: keyport
+  syncDesktopName: true
+  icon: build/icons
+  category: Network
+  maintainer: Ashraful Islam <https://github.com/ashraful3ra>
+  vendor: Ashraful Islam
+  synopsis: Open source SSH client with SFTP, tunnels, snippets and command history
+  description: >-
+    KeyPort is a free and open source SSH client. Save your servers, connect in
+    one click, browse files over SFTP, run local, remote and SOCKS5 tunnels,
+    keep reusable snippets and searchable command history. Everything is stored
+    in a vault encrypted with the system keyring.
+  desktop:
+    entry:
+      Name: KeyPort
+      GenericName: SSH Client
+      Comment: SSH client with SFTP, tunnels and snippets
+      Keywords: ssh;sftp;terminal;tunnel;port forwarding;server;
+      Categories: Network;RemoteAccess;System;TerminalEmulator;
+      StartupWMClass: keyport
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+    - target: rpm
+      arch: [x64]
+    - target: tar.gz
+      arch: [x64]
+
+deb:
+  priority: optional
+  recommends:
+    - gnome-keyring
+
+rpm:
+  fpm:
+    - --rpm-rpmbuild-define=_build_id_links none
+  depends:
+    - gtk3
+    - libnotify
+    - nss
+    - libXScrnSaver
+    - (libXtst or libXtst6)
+    - xdg-utils
+    - at-spi2-core
+    - (libuuid or libuuid1)
+    - libsecret
+
+appImage:
+  artifactName: ${productName}-${version}-${arch}.AppImage

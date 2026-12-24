@@ -1,0 +1,70 @@
+{
+  "name": "keyport",
+  "productName": "KeyPort",
+  "version": "0.1.0",
+  "description": "Open source SSH client with end-to-end encrypted cloud sync",
+  "main": "./out/main/index.js",
+  "author": {
+    "name": "Ashraful Islam",
+    "url": "https://github.com/ashraful3ra"
+  },
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/ashraful3ra/keyport",
+  "private": true,
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
+    "postinstall": "electron-builder install-app-deps",
+    "dist:linux": "electron-vite build && electron-builder --linux deb rpm tar.gz && KEYPORT_APPIMAGE=1 electron-builder --linux AppImage",
+    "dist:appimage": "electron-vite build && KEYPORT_APPIMAGE=1 electron-builder --linux AppImage",
+    "dist:deb": "electron-vite build && electron-builder --linux deb",
+    "dist:rpm": "electron-vite build && electron-builder --linux rpm",
+    "native:linux": "bash scripts/build-native-linux.sh",
+    "dev:nosandbox": "electron-vite dev --noSandbox"
+  },
+  "dependencies": {
+    "node-pty": "^1.1.0",
+    "ssh2": "^2.0.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/ssh2": "^1.15.6",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-search": "^0.16.0",
+    "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/xterm": "^6.0.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "lucide-vue-next": "^1.0.0",
+    "pinia": "^4.1.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6",
+    "vue": "^3.5.48",
+    "vue-tsc": "^3.4.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ashraful3ra/keyport.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ashraful3ra/keyport/issues"
+  },
+  "desktopName": "keyport.desktop",
+  "keywords": [
+    "ssh",
+    "sftp",
+    "terminal",
+    "ssh-client",
+    "port-forwarding",
+    "electron",
+    "vue",
+    "linux"
+  ]
+}

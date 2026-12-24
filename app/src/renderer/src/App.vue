@@ -1,0 +1,93 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import TitleBar from '@/components/TitleBar.vue'
+import AppDialog from '@/components/AppDialog.vue'
+import HostKeyDialog from '@/components/HostKeyDialog.vue'
+import Toasts from '@/components/Toasts.vue'
+import Logo from '@/components/Logo.vue'
+import VaultView from '@/views/VaultView.vue'
+import TerminalTab from '@/views/TerminalTab.vue'
+import SftpTab from '@/views/SftpTab.vue'
+import HostEditor from '@/views/editors/HostEditor.vue'
+import GroupEditor from '@/views/editors/GroupEditor.vue'
+import KeyEditor from '@/views/editors/KeyEditor.vue'
+import SnippetEditor from '@/views/editors/SnippetEditor.vue'
+import ForwardEditor from '@/views/editors/ForwardEditor.vue'
+import { useVault } from '@/stores/vault'
+import { useHistory } from '@/stores/history'
+import { useSettings } from '@/stores/settings'
+import { useTabs } from '@/stores/tabs'
+import { useUi } from '@/stores/ui'
+
+const vault = useVault()
+const history = useHistory()
+const settings = useSettings()
+const tabs = useTabs()
+const ui = useUi()
+const ready = ref(false)
+
+function onKey(e: KeyboardEvent): void {
+  const k = e.key.toLowerCase()
+  if (e.ctrlKey && e.key === 'Tab') {
+    e.preventDefault()
+    tabs.cycle(e.shiftKey ? -1 : 1)
+  } else if (e.ctrlKey && e.key === 'PageDown') {
+    e.preventDefault()
+    tabs.cycle(1)
+  } else if (e.ctrlKey && e.key === 'PageUp') {
+    e.preventDefault()
+    tabs.cycle(-1)
+  } else if (e.ctrlKey && e.shiftKey && k === 't') {
+    e.preventDefault()
+    tabs.openLocal()
+  } else if (e.ctrlKey && e.shiftKey && k === 'w') {
+    e.preventDefault()
+    if (tabs.active) void tabs.close(tabs.active.id)
+  } else if (e.ctrlKey && e.shiftKey && k === 'k') {
+    e.preventDefault()
+    tabs.activeId = 'vault'
+    ui.section = 'hosts'
+  } else if (e.ctrlKey && !e.shiftKey && k === 'n' && tabs.activeId === 'vault') {
+    e.preventDefault()
+    ui.open({ kind: 'host' })
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([vault.load(), settings.load(), history.load()])
+  ready.value = true
+  window.addEventListener('keydown', onKey)
+})
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+
+const closeDrawer = () => (ui.drawer = null)
+</script>
+
+<template>
+  <div class="flex h-full flex-col">
+    <TitleBar />
+    <div class="relative min-h-0 flex-1">
+      <div v-if="!ready" class="flex h-full items-center justify-center">
+        <Logo :size="56" class="animate-pulse" />
+      </div>
+      <template v-else>
+        <VaultView v-show="tabs.activeId === 'vault'" class="absolute inset-0" />
+        <div v-for="t in tabs.tabs" v-show="tabs.activeId === t.id" :key="t.id" class="absolute inset-0">
+          <SftpTab v-if="t.kind === 'sftp'" :tab="t" :active="tabs.activeId === t.id" />
+          <TerminalTab v-else :tab="t" :active="tabs.activeId === t.id" />
+        </div>
+
+        <template v-if="ui.drawer">
+          <HostEditor v-if="ui.drawer.kind === 'host'" :id="ui.drawer.id" :key="'h' + ui.drawer.id" :preset="ui.drawer.preset" @close="closeDrawer" />
+          <GroupEditor v-else-if="ui.drawer.kind === 'group'" :id="ui.drawer.id" :key="'g' + ui.drawer.id" @close="closeDrawer" />
+          <KeyEditor v-else-if="ui.drawer.kind === 'key'" :id="ui.drawer.id" :key="'k' + ui.drawer.id" @close="closeDrawer" />
+          <SnippetEditor v-else-if="ui.drawer.kind === 'snippet'" :id="ui.drawer.id" :key="'s' + ui.drawer.id" @close="closeDrawer" />
+          <ForwardEditor v-else-if="ui.drawer.kind === 'forward'" :id="ui.drawer.id" :key="'f' + ui.drawer.id" @close="closeDrawer" />
+        </template>
+      </template>
+    </div>
+    <AppDialog />
+    <HostKeyDialog />
+    <Toasts />
+  </div>
+</template>

@@ -1,0 +1,211 @@
+<div align="center">
+
+<img src="docs/logo.png" width="112" alt="KeyPort logo" />
+
+# KeyPort
+
+**A free and open source SSH client for Linux.**<br/>
+Save your servers, connect in one click, move files over SFTP, run tunnels, reuse snippets and find any command you ran before.
+
+[![Build](https://github.com/ashraful3ra/keyport/actions/workflows/build.yml/badge.svg)](https://github.com/ashraful3ra/keyport/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/ashraful3ra/keyport?color=17c8ae)](https://github.com/ashraful3ra/keyport/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-17c8ae)](LICENSE)
+![Platform](https://img.shields.io/badge/platform-Linux-17c8ae)
+
+[**Download**](https://github.com/ashraful3ra/keyport/releases/latest) · [Features](#features) · [Install](#install) · [Build from source](#build-from-source) · [Roadmap](#roadmap)
+
+<img src="docs/screenshots/hosts.png" alt="KeyPort hosts screen" width="900" />
+
+</div>
+
+---
+
+## Why KeyPort?
+
+Most good-looking SSH clients are closed source, want an account and keep your server list on someone else's cloud. KeyPort is different:
+
+- **Open source (GPL-3.0)**: read every line that touches your keys.
+- **No account, no telemetry**: it works fully offline.
+- **Your data stays yours**: the vault is encrypted with your system keyring.
+- **Self-hosted sync is coming**: end-to-end encrypted, on your own server ([design](docs/SYNC.md)).
+- **Works on every major distro**: one build runs on Ubuntu, Debian, Fedora, AlmaLinux, Rocky and RHEL.
+
+## Features
+
+### 🖥️ Hosts and groups
+- Save hosts with a label, address, port, user, tags and a color
+- Organize hosts in colored **groups**
+- **Recent** hosts row for quick access
+- Search everything with <kbd>Ctrl</kbd>+<kbd>K</kbd>
+- **Quick connect**: type `user@host:port` (or `ssh user@host -p 2222`) and press Enter
+- **Import from `~/.ssh/config`**, including identity files
+- Duplicate, edit and delete from the right-click menu
+
+### 💻 Terminal
+- SSH and **local terminal** tabs (your login shell through a real PTY)
+- Auth with a **password**, an **SSH key** (with passphrase) or your **ssh-agent**, plus keyboard-interactive
+- **Colorful output**: errors, warnings, success words, IPv4/IPv6 addresses, URLs, dates, UUIDs and MAC addresses are highlighted automatically. Programs that print their own colors, and full-screen apps like vim or htop, are left untouched.
+- 4 terminal themes, bundled JetBrains Mono font, adjustable size, line height and cursor
+- Find in terminal (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>), clickable links (<kbd>Ctrl</kbd>+click)
+- Copy / paste with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> / <kbd>V</kbd>, optional copy-on-select, right-click to copy or paste
+- Startup snippet per host, keep-alive, one-click reconnect (or press Enter when a session ends)
+
+<img src="docs/screenshots/terminal.png" alt="Terminal with colorful output" width="900" />
+
+### 📂 SFTP
+- Browse remote files with breadcrumbs or type a path
+- **Drag and drop** files from your desktop to upload
+- Download, rename, delete (folders recursively), make folders, copy paths
+- Transfer progress, hidden-file toggle
+
+<img src="docs/screenshots/sftp.png" alt="SFTP file browser" width="900" />
+
+### 🔀 Port forwarding
+- **Local** (`-L`), **remote** (`-R`) and **dynamic SOCKS5** (`-D`) tunnels
+- Start and stop each rule with a switch, with live status
+
+<img src="docs/screenshots/port-forwarding.png" alt="Port forwarding" width="900" />
+
+### 🔑 Keychain
+- Generate **Ed25519**, **ECDSA** or **RSA 4096** keys in one click, optionally with a passphrase
+- Import a key file or paste a key, then copy the public key for `authorized_keys`
+- See which hosts use each key
+
+### 🧩 Snippets and 🕘 command history
+- Save commands as snippets and run them in any open terminal
+- **Command history**: every command you run is saved per host, searchable, and can be run again, copied or turned into a snippet
+- History reads the command from the screen, not from your keystrokes, so **passwords you type are never saved**
+
+<img src="docs/screenshots/history.png" alt="Command history" width="900" />
+
+### 🛡️ Security
+- **Encrypted vault** using the system keyring (GNOME Keyring / KWallet via libsecret)
+- **Host key verification** with SHA256 fingerprints and a loud warning if a key changes
+- **Known hosts** manager
+- Sandboxed, context-isolated UI with no Node.js access
+
+More in [SECURITY.md](SECURITY.md).
+
+## Screenshots
+
+| Host editor | Keychain |
+|---|---|
+| <img src="docs/screenshots/host-editor.png" alt="Host editor" /> | <img src="docs/screenshots/keychain.png" alt="Keychain" /> |
+
+| Settings | About |
+|---|---|
+| <img src="docs/screenshots/settings.png" alt="Settings" /> | <img src="docs/screenshots/about.png" alt="About" /> |
+
+## Install
+
+Download the file for your system from the [**latest release**](https://github.com/ashraful3ra/keyport/releases/latest).
+
+| Distribution | File | Install |
+|---|---|---|
+| Ubuntu, Debian, Linux Mint, Pop!_OS | `keyport_x.y.z_amd64.deb` | `sudo apt install ./keyport_*_amd64.deb` |
+| AlmaLinux, Rocky, RHEL 8+, Fedora | `keyport-x.y.z.x86_64.rpm` | `sudo dnf install ./keyport-*.x86_64.rpm` |
+| Any distro | `KeyPort-x.y.z-x86_64.AppImage` | `chmod +x KeyPort-*.AppImage && ./KeyPort-*.AppImage` |
+| Any distro (portable) | `keyport-x.y.z.tar.gz` | extract and run `./keyport` |
+
+**Notes**
+
+- `.deb` and `.rpm` are recommended: they add KeyPort to your app menu and keep Chromium's full sandbox (they install an AppArmor profile for Ubuntu 24.04+).
+- The AppImage needs FUSE 2. On Ubuntu 22.04+: `sudo apt install libfuse2t64` (or `libfuse2` on older releases). On distros that block unprivileged user namespaces, the AppImage starts with `--no-sandbox`.
+- To keep the vault encrypted you need a keyring service. GNOME and KDE already have one. On minimal systems, install `gnome-keyring`.
+
+**Supported**: Ubuntu 20.04+, Debian 11+, Linux Mint 20+, Fedora 38+, AlmaLinux / Rocky / RHEL 8 and 9 (glibc 2.28 or newer), x86_64, X11 or Wayland. On openSUSE, Arch and other distros, use the AppImage or the tar.gz.
+
+## Keyboard shortcuts
+
+| Action | Shortcut |
+|---|---|
+| Search hosts / quick connect | <kbd>Ctrl</kbd>+<kbd>K</kbd> |
+| New host | <kbd>Ctrl</kbd>+<kbd>N</kbd> |
+| New local terminal | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> |
+| Close tab | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd> |
+| Next / previous tab | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> |
+| Back to the vault | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> |
+| Copy / paste in terminal | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> / <kbd>V</kbd> |
+| Find in terminal | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> |
+| Close a drawer or dialog | <kbd>Esc</kbd> |
+
+## Build from source
+
+Requirements: Node.js 22+ (24 recommended), npm, python3, make and a C++ compiler.
+
+```bash
+git clone https://github.com/ashraful3ra/keyport.git
+cd keyport/app
+npm install
+npm run dev              # Ubuntu 24.04+: npm run dev:nosandbox
+```
+
+Release packages:
+
+```bash
+# Native modules are compiled with Zig against glibc 2.28,
+# so the packages run on AlmaLinux 8 as well as the newest Ubuntu.
+# Install zig 0.13+ from https://ziglang.org/download/ first.
+npm run native:linux
+npm run dist:linux       # app/dist: AppImage, .deb, .rpm (needs rpmbuild), .tar.gz
+```
+
+Pushing a `v*` tag builds every package on GitHub Actions and attaches them to the release.
+
+### Tech stack
+
+| Part | Built with |
+|---|---|
+| Desktop shell | Electron 45, electron-vite, electron-builder |
+| UI | Vue 3, Pinia, Tailwind CSS 4, lucide icons, Inter and JetBrains Mono |
+| Terminal | xterm.js 6 (fit, search and web-links addons) |
+| SSH, SFTP, tunnels | ssh2 |
+| Local shell | node-pty |
+| Vault encryption | Electron safeStorage (libsecret) |
+
+### Project layout
+
+```
+app/
+  src/main/          Electron main process: vault, SSH, SFTP, tunnels, PTY, ~/.ssh/config import
+  src/preload/       safe bridge between the UI and the main process
+  src/renderer/      Vue UI: stores, views, components, terminal highlighter
+  src/shared/        types and app metadata used by both sides
+  build/             icons and packaging hooks
+  scripts/           native module build for glibc 2.28
+docs/                sync design, screenshots
+```
+
+## Roadmap
+
+- [x] Hosts, groups, tags, search, quick connect, `~/.ssh/config` import
+- [x] SSH terminal with password, key and agent auth
+- [x] Local terminal
+- [x] SFTP browser with drag and drop
+- [x] Local, remote and SOCKS5 port forwarding
+- [x] Keychain with key generation
+- [x] Snippets
+- [x] Command history
+- [x] Colorful output highlighting and terminal themes
+- [x] Host key verification and an encrypted vault
+- [x] Linux packages: AppImage, deb, rpm, tar.gz
+- [ ] **End-to-end encrypted cloud sync** with a self-hostable server ([design](docs/SYNC.md))
+- [ ] Split panes
+- [ ] Jump hosts (ProxyJump)
+- [ ] Windows build
+- [ ] Android app (Kotlin + Jetpack Compose) that syncs with the same vault
+- [ ] macOS build
+
+## Contributing
+
+Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+KeyPort is free software, released under the [GNU General Public License v3.0 or later](LICENSE).
+
+## Author
+
+Created and maintained by **[Ashraful Islam](https://github.com/ashraful3ra)**.
+
+If KeyPort is useful to you, please ⭐ the repository: it helps other people find it.

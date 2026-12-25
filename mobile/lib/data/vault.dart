@@ -19,16 +19,32 @@ import 'crypto.dart';
 typedef Rec = Map<String, dynamic>;
 
 class SyncSecrets {
-  SyncSecrets({required this.serverUrl, required this.email, required this.token, required this.vaultKey});
+  SyncSecrets({
+    required this.serverUrl,
+    required this.email,
+    required this.token,
+    required this.vaultKey,
+  });
   final String serverUrl;
   final String email;
   final String token;
+
   /// base64
   final String vaultKey;
 
-  Map<String, dynamic> toJson() => {'serverUrl': serverUrl, 'email': email, 'token': token, 'vaultKey': vaultKey};
+  Map<String, dynamic> toJson() => {
+    'serverUrl': serverUrl,
+    'email': email,
+    'token': token,
+    'vaultKey': vaultKey,
+  };
   static SyncSecrets? fromJson(dynamic j) => j is Map
-      ? SyncSecrets(serverUrl: j['serverUrl'], email: j['email'], token: j['token'], vaultKey: j['vaultKey'])
+      ? SyncSecrets(
+          serverUrl: j['serverUrl'],
+          email: j['email'],
+          token: j['token'],
+          vaultKey: j['vaultKey'],
+        )
       : null;
 }
 
@@ -42,14 +58,14 @@ class AppSettings {
   int? lastSyncedAt;
 
   Map<String, dynamic> toJson() => {
-        'fontSize': fontSize,
-        'syncHistory': syncHistory,
-        'autoReconnect': autoReconnect,
-        'keepScreenOn': keepScreenOn,
-        'serverUrl': serverUrl,
-        'cursor': cursor,
-        'lastSyncedAt': lastSyncedAt,
-      };
+    'fontSize': fontSize,
+    'syncHistory': syncHistory,
+    'autoReconnect': autoReconnect,
+    'keepScreenOn': keepScreenOn,
+    'serverUrl': serverUrl,
+    'cursor': cursor,
+    'lastSyncedAt': lastSyncedAt,
+  };
 
   void load(dynamic j) {
     if (j is! Map) return;
@@ -96,7 +112,9 @@ class Vault extends ChangeNotifier {
     _key = base64.decode(keyB64);
     if (!await _file.exists()) return;
     try {
-      final data = jsonDecode(await openText(_key, await _file.readAsString())) as Map<String, dynamic>;
+      final data = jsonDecode(
+        await openText(_key, await _file.readAsString()),
+      ) as Map<String, dynamic>;
       for (final e in (data['items'] as Map? ?? {}).entries) {
         items[e.key as String] = Map<String, dynamic>.from(e.value as Map);
       }
@@ -113,9 +131,18 @@ class Vault extends ChangeNotifier {
   }
 
   Future<void> _save() async {
-    final data = {'version': 1, 'items': items, 'history': history, 'settings': settings.toJson(), 'sync': syncSecrets?.toJson()};
+    final data = {
+      'version': 1,
+      'items': items,
+      'history': history,
+      'settings': settings.toJson(),
+      'sync': syncSecrets?.toJson(),
+    };
     final tmp = File('${_file.path}.tmp');
-    await tmp.writeAsString(await sealText(_key, jsonEncode(data)), flush: true);
+    await tmp.writeAsString(
+      await sealText(_key, jsonEncode(data)),
+      flush: true,
+    );
     await tmp.rename(_file.path);
   }
 
@@ -137,11 +164,24 @@ class Vault extends ChangeNotifier {
 
   // ---------- reading ----------
 
-  Iterable<Rec> live(String type) => items.values.where((i) => i['type'] == type && i['deletedAt'] == null);
-  List<Rec> get hosts => live('host').toList()..sort((a, b) => label(a).toLowerCase().compareTo(label(b).toLowerCase()));
-  List<Rec> get groups => live('group').toList()..sort((a, b) => (a['name'] as String).toLowerCase().compareTo((b['name'] as String).toLowerCase()));
-  List<Rec> get keys => live('key').toList()..sort((a, b) => (a['label'] as String).compareTo(b['label'] as String));
-  List<Rec> get snippets => live('snippet').toList()..sort((a, b) => (a['label'] as String).toLowerCase().compareTo((b['label'] as String).toLowerCase()));
+  Iterable<Rec> live(String type) =>
+      items.values.where((i) => i['type'] == type && i['deletedAt'] == null);
+  List<Rec> get hosts => live('host').toList()
+    ..sort((a, b) => label(a).toLowerCase().compareTo(label(b).toLowerCase()));
+  List<Rec> get groups => live('group').toList()
+    ..sort(
+      (a, b) => (a['name'] as String).toLowerCase().compareTo(
+        (b['name'] as String).toLowerCase(),
+      ),
+    );
+  List<Rec> get keys => live('key').toList()
+    ..sort((a, b) => (a['label'] as String).compareTo(b['label'] as String));
+  List<Rec> get snippets => live('snippet').toList()
+    ..sort(
+      (a, b) => (a['label'] as String).toLowerCase().compareTo(
+        (b['label'] as String).toLowerCase(),
+      ),
+    );
 
   Rec? get(String? id) {
     if (id == null) return null;
@@ -155,8 +195,13 @@ class Vault extends ChangeNotifier {
   }
 
   List<Rec> historyFor(String hostId, {int limit = 200}) {
-    final list = history.where((h) => h['deletedAt'] == null && h['hostId'] == hostId).toList()
-      ..sort((a, b) => (b['updatedAt'] as num).compareTo(a['updatedAt'] as num));
+    final list =
+        history
+            .where((h) => h['deletedAt'] == null && h['hostId'] == hostId)
+            .toList()
+          ..sort(
+            (a, b) => (b['updatedAt'] as num).compareTo(a['updatedAt'] as num),
+          );
     return list.take(limit).toList();
   }
 
@@ -235,11 +280,16 @@ class Vault extends ChangeNotifier {
   // ---------- sync support ----------
 
   List<(String, Rec)> dirtyRecords(bool includeHistory) => [
-        for (final r in items.values) if (r['dirty'] == true) ('item', r),
-        if (includeHistory) for (final r in history) if (r['dirty'] == true) ('history', r),
-      ];
+    for (final r in items.values)
+      if (r['dirty'] == true) ('item', r),
+    if (includeHistory)
+      for (final r in history)
+        if (r['dirty'] == true) ('history', r),
+  ];
 
-  Rec? find(String kind, String id) => kind == 'item' ? items[id] : history.where((h) => h['id'] == id).firstOrNull;
+  Rec? find(String kind, String id) => kind == 'item'
+      ? items[id]
+      : history.where((h) => h['id'] == id).firstOrNull;
 
   void applyRemote(String kind, Rec record, int revision) {
     final clean = {...record, 'revision': revision, 'dirty': false};

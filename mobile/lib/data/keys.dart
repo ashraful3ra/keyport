@@ -21,9 +21,14 @@ Future<KeyInfo> generateEd25519(String comment) async {
   final pair = await Ed25519().newKeyPair();
   final seed = await pair.extractPrivateKeyBytes();
   final pub = (await pair.extractPublicKey()).bytes;
-  final key = OpenSSHEd25519KeyPair(Uint8List.fromList(pub), Uint8List.fromList([...seed, ...pub]), comment);
+  final key = OpenSSHEd25519KeyPair(
+    Uint8List.fromList(pub),
+    Uint8List.fromList([...seed, ...pub]),
+    comment,
+  );
   final blob = [..._sshString(ascii.encode('ssh-ed25519')), ..._sshString(pub)];
-  final publicLine = 'ssh-ed25519 ${base64.encode(blob)}${comment.isEmpty ? '' : ' $comment'}';
+  final publicLine =
+      'ssh-ed25519 ${base64.encode(blob)}${comment.isEmpty ? '' : ' $comment'}';
   return KeyInfo(key.toPem(), publicLine, 'ED25519');
 }
 
@@ -31,11 +36,18 @@ Future<KeyInfo> generateEd25519(String comment) async {
 KeyInfo inspectKey(String privateKey, String? passphrase) {
   List<SSHKeyPair> pairs;
   try {
-    pairs = SSHKeyPair.fromPem(privateKey.trim(), passphrase == null || passphrase.isEmpty ? null : passphrase);
+    pairs = SSHKeyPair.fromPem(
+      privateKey.trim(),
+      passphrase == null || passphrase.isEmpty ? null : passphrase,
+    );
   } catch (e) {
     final m = e.toString().toLowerCase();
     if (m.contains('passphrase') || m.contains('encrypt')) {
-      throw FormatException(passphrase?.isNotEmpty == true ? 'Wrong passphrase for this key.' : 'This key is encrypted: enter its passphrase.');
+      throw FormatException(
+        passphrase?.isNotEmpty == true
+            ? 'Wrong passphrase for this key.'
+            : 'This key is encrypted: enter its passphrase.',
+      );
     }
     throw const FormatException('Not a valid private key.');
   }
@@ -43,6 +55,9 @@ KeyInfo inspectKey(String privateKey, String? passphrase) {
   final k = pairs.first;
   final pubBlob = k.toPublicKey().encode();
   final type = k.type;
-  final pretty = type.replaceFirst(RegExp(r'^ssh-'), '').replaceFirst(RegExp(r'^ecdsa-sha2-nistp'), 'ECDSA ').toUpperCase();
+  final pretty = type
+      .replaceFirst(RegExp(r'^ssh-'), '')
+      .replaceFirst(RegExp(r'^ecdsa-sha2-nistp'), 'ECDSA ')
+      .toUpperCase();
   return KeyInfo(privateKey.trim(), '$type ${base64.encode(pubBlob)}', pretty);
 }

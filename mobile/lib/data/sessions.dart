@@ -17,7 +17,13 @@ import 'vault.dart';
 enum SessionStatus { connecting, connected, error, closed }
 
 class HostKeyPrompt {
-  HostKeyPrompt({required this.host, required this.port, required this.keyType, required this.fingerprint, this.previous});
+  HostKeyPrompt({
+    required this.host,
+    required this.port,
+    required this.keyType,
+    required this.fingerprint,
+    this.previous,
+  });
   final String host;
   final int port;
   final String keyType;
@@ -40,30 +46,45 @@ class RetryInfo {
 }
 
 const _retryDelays = [2, 3, 5, 8, 13, 20];
-final _retryable = RegExp(r'refused|timed out|timeout|unreachable|closed by the server|reset|broken pipe|network|connection', caseSensitive: false);
+final _retryable = RegExp(
+  r'refused|timed out|timeout|unreachable|closed by the server|reset|broken pipe|network|connection',
+  caseSensitive: false,
+);
 
 String humanError(Object e) {
   final m = e.toString();
-  if (e is SSHAuthFailError || m.contains('SSHAuthFail') || m.contains('authentication')) {
+  if (e is SSHAuthFailError ||
+      m.contains('SSHAuthFail') ||
+      m.contains('authentication')) {
     return 'Authentication failed. Check the username, password or key.';
   }
-  if (e is SSHHostkeyError || m.contains('hostkey')) return 'Host key was rejected.';
+  if (e is SSHHostkeyError || m.contains('hostkey'))
+    return 'Host key was rejected.';
   if (e is SocketException) {
     final os = e.osError?.message.toLowerCase() ?? '';
-    if (os.contains('refused')) return 'Connection refused. Is SSH running on that port?';
-    if (os.contains('no address') || os.contains('host lookup') || os.contains('name')) return 'Host not found. Check the address.';
+    if (os.contains('refused'))
+      return 'Connection refused. Is SSH running on that port?';
+    if (os.contains('no address') ||
+        os.contains('host lookup') ||
+        os.contains('name'))
+      return 'Host not found. Check the address.';
     if (os.contains('unreachable')) return 'Host is unreachable.';
-    if (os.contains('timed out') || e.message.contains('timed out')) return 'Connection timed out.';
+    if (os.contains('timed out') || e.message.contains('timed out'))
+      return 'Connection timed out.';
     return 'Network error: ${e.osError?.message ?? e.message}';
   }
   if (e is TimeoutException) return 'Connection timed out.';
-  if (m.contains('passphrase') || m.contains('encrypted')) return 'The key needs a passphrase (or it is wrong).';
+  if (m.contains('passphrase') || m.contains('encrypted'))
+    return 'The key needs a passphrase (or it is wrong).';
   return m.replaceFirst(RegExp(r'^(Exception|SSH\w*Error): ?'), '');
 }
 
 /// "ID=ubuntu\nID_LIKE=debian" -> "ubuntu:debian", as the desktop app stores it.
 String? parseOs(String text) {
-  String? field(String k) => RegExp('^$k=["\']?([^"\'\\n]*)', multiLine: true).firstMatch(text)?.group(1)?.trim().toLowerCase();
+  String? field(String k) => RegExp(
+    '^$k=["\']?([^"\'\\n]*)',
+    multiLine: true,
+  ).firstMatch(text)?.group(1)?.trim().toLowerCase();
   final id = field('ID');
   if (id != null && id.isNotEmpty) {
     if (!RegExp(r'^[a-z0-9._-]{1,40}$').hasMatch(id)) return null;
@@ -83,7 +104,9 @@ class Session extends ChangeNotifier {
       final data = inputFilter?.call(raw) ?? raw;
       if (status == SessionStatus.connected) {
         _shell?.write(utf8.encode(data));
-      } else if ((status == SessionStatus.closed || status == SessionStatus.error) && data == '\r') {
+      } else if ((status == SessionStatus.closed ||
+              status == SessionStatus.error) &&
+          data == '\r') {
         reconnect();
       }
     };
@@ -101,6 +124,7 @@ class Session extends ChangeNotifier {
   String? message;
   RetryInfo? retry;
   bool gotData = false;
+
   /// Lets the on-screen Ctrl/Alt keys change what the keyboard types.
   String Function(String data)? inputFilter;
 
@@ -115,7 +139,8 @@ class Session extends ChangeNotifier {
   Vault get _vault => Vault.instance;
   Rec? get host => _vault.get(hostId);
   String get title => host != null ? Vault.label(host!) : 'Host';
-  String get subtitle => host != null ? '${host!['username']}@${host!['address']}' : '';
+  String get subtitle =>
+      host != null ? '${host!['username']}@${host!['address']}' : '';
 
   void _set(SessionStatus s, [String? msg]) {
     status = s;
@@ -138,31 +163,48 @@ class Session extends ChangeNotifier {
         final key = _vault.get(h['keyId'] as String?);
         if (key == null) throw Exception('No SSH key selected for this host.');
         final pass = key['passphrase'] as String?;
-        identities.addAll(SSHKeyPair.fromPem(key['privateKey'] as String, pass == null || pass.isEmpty ? null : pass));
+        identities.addAll(
+          SSHKeyPair.fromPem(
+            key['privateKey'] as String,
+            pass == null || pass.isEmpty ? null : pass,
+          ),
+        );
       }
       final saved = h['password'] as String?;
       if (saved != null && saved.isNotEmpty) _password ??= saved;
 
       Future<String?> askPassword() async {
         if (_password != null) return _password;
-        final p = await Prompts.password?.call('Password for $username@$address', auth == 'agent' ? 'Android has no SSH agent. Enter the password instead.' : '');
+        final p = await Prompts.password?.call(
+          'Password for $username@$address',
+          auth == 'agent'
+              ? 'Android has no SSH agent. Enter the password instead.'
+              : '',
+        );
         _password = p;
         return p;
       }
 
-      final socket = await SSHSocket.connect(address, port, timeout: const Duration(seconds: 12));
+      final socket = await SSHSocket.connect(
+        address,
+        port,
+        timeout: const Duration(seconds: 12),
+      );
       final keepAlive = (h['keepAlive'] as num?)?.toInt() ?? 30;
       final client = SSHClient(
         socket,
         username: username,
         identities: identities,
         keepAliveInterval: keepAlive > 0 ? Duration(seconds: keepAlive) : null,
-        onPasswordRequest: identities.isEmpty || _password != null ? askPassword : null,
+        onPasswordRequest: identities.isEmpty || _password != null
+            ? askPassword
+            : null,
         onUserInfoRequest: (req) async {
           final p = await askPassword();
           return [for (final _ in req.prompts) p ?? ''];
         },
-        onVerifyHostKeyBlob: (type, fp, blob) => _verifyHostKey(address, port, utf8.decode(fp), blob),
+        onVerifyHostKeyBlob: (type, fp, blob) =>
+            _verifyHostKey(address, port, utf8.decode(fp), blob),
       );
       _client = client;
       await client.authenticated;
@@ -171,14 +213,19 @@ class Session extends ChangeNotifier {
         return;
       }
 
-      final shell = await client.shell(pty: SSHPtyConfig(type: 'xterm-256color', width: _cols, height: _rows));
+      final shell = await client.shell(
+        pty: SSHPtyConfig(type: 'xterm-256color', width: _cols, height: _rows),
+      );
       _shell = shell;
       final out = const Utf8Decoder(allowMalformed: true);
       shell.stdout.cast<List<int>>().transform(out).listen((d) {
         gotData = true;
         terminal.write(d);
       });
-      shell.stderr.cast<List<int>>().transform(const Utf8Decoder(allowMalformed: true)).listen(terminal.write);
+      shell.stderr
+          .cast<List<int>>()
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .listen(terminal.write);
       shell.done.then((_) => _onEnd(null), onError: (Object e) => _onEnd(e));
       client.done.then((_) => _onEnd(null), onError: (Object e) => _onEnd(e));
 
@@ -188,7 +235,10 @@ class Session extends ChangeNotifier {
       _vault.touch(hostId, {'lastConnectedAt': now()});
       _detectOs(client);
       final snippet = _vault.get(h['startupSnippetId'] as String?);
-      if (snippet != null) write('${(snippet['script'] as String).replaceAll(RegExp(r'\r?\n'), '\r')}\r');
+      if (snippet != null)
+        write(
+          '${(snippet['script'] as String).replaceAll(RegExp(r'\r?\n'), '\r')}\r',
+        );
     } catch (e) {
       _client?.close();
       _client = null;
@@ -208,29 +258,57 @@ class Session extends ChangeNotifier {
       _scheduleRetry();
     } else {
       _set(SessionStatus.closed, 'Session closed.');
-      terminal.write('\r\n\x1b[38;2;138;149;171m── Session closed. Press Enter to reconnect. ──\x1b[0m\r\n');
+      terminal.write(
+        '\r\n\x1b[38;2;138;149;171m── Session closed. Press Enter to reconnect. ──\x1b[0m\r\n',
+      );
     }
   }
 
-  Future<bool> _verifyHostKey(String host, int port, String fp, Uint8List blob) async {
+  Future<bool> _verifyHostKey(
+    String host,
+    int port,
+    String fp,
+    Uint8List blob,
+  ) async {
     var keyType = 'unknown';
     try {
       final len = ByteData.sublistView(blob, 0, 4).getUint32(0);
       keyType = ascii.decode(blob.sublist(4, 4 + len));
     } catch (_) {}
-    final known = _vault.live('knownhost').where((k) => k['host'] == host && k['port'] == port).firstOrNull;
+    final known = _vault
+        .live('knownhost')
+        .where((k) => k['host'] == host && k['port'] == port)
+        .firstOrNull;
     if (known != null && known['fingerprint'] == fp) return true;
-    final ok = await (Prompts.hostKey?.call(HostKeyPrompt(host: host, port: port, keyType: keyType, fingerprint: fp, previous: known?['fingerprint'] as String?)) ??
-        Future.value(false));
+    final ok =
+        await (Prompts.hostKey?.call(
+              HostKeyPrompt(
+                host: host,
+                port: port,
+                keyType: keyType,
+                fingerprint: fp,
+                previous: known?['fingerprint'] as String?,
+              ),
+            ) ??
+            Future.value(false));
     if (ok) {
-      _vault.upsert({...?known, 'type': 'knownhost', 'host': host, 'port': port, 'keyType': keyType, 'fingerprint': fp});
+      _vault.upsert({
+        ...?known,
+        'type': 'knownhost',
+        'host': host,
+        'port': port,
+        'keyType': keyType,
+        'fingerprint': fp,
+      });
     }
     return ok;
   }
 
   Future<void> _detectOs(SSHClient client) async {
     try {
-      final out = await client.run('cat /etc/os-release 2>/dev/null || uname -s').timeout(const Duration(seconds: 8));
+      final out = await client
+          .run('cat /etc/os-release 2>/dev/null || uname -s')
+          .timeout(const Duration(seconds: 8));
       final os = parseOs(utf8.decode(out, allowMalformed: true));
       if (os != null && host?['os'] != os) _vault.touch(hostId, {'os': os});
     } catch (_) {}
@@ -245,7 +323,12 @@ class Session extends ChangeNotifier {
       return;
     }
     final delay = Duration(seconds: _retryDelays[attempt - 1]);
-    retry = RetryInfo(attempt, _retryDelays.length, DateTime.now().add(delay), delay);
+    retry = RetryInfo(
+      attempt,
+      _retryDelays.length,
+      DateTime.now().add(delay),
+      delay,
+    );
     notifyListeners();
     _retryTimer = Timer(delay, () {
       _retryTimer = null;

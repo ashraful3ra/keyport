@@ -17,44 +17,123 @@ class SettingsPage extends StatelessWidget {
     final vault = context.watch<Vault>();
     final st = vault.settings;
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 40), children: [
-        const FadeSlideIn(child: _SyncCard()),
-        const SectionTitle('Terminal'),
-        FadeSlideIn(
-          index: 1,
-          child: Card2(
-            padding: EdgeInsets.zero,
-            child: Column(children: [
-              ListTile(
-                title: const Text('Text size'),
-                subtitle: Text('${st.fontSize.round()} px', style: const TextStyle(color: Tone.c400)),
-                trailing: SizedBox(
-                  width: 170,
-                  child: Slider(
-                    value: st.fontSize,
-                    min: 8,
-                    max: 24,
-                    divisions: 16,
-                    activeColor: Brand.c400,
-                    inactiveColor: Tone.c600,
-                    onChanged: (v) => vault.updateSettings((s) => s.fontSize = v),
-                  ),
+      backgroundColor: Colors.transparent,
+      body: GlowBackground(
+        child: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+            children: [
+              const PageHeader(title: 'Settings'),
+              const FadeSlideIn(child: _SyncCard()),
+              const SectionTitle('Terminal'),
+              FadeSlideIn(
+                index: 1,
+                child: Group(
+                  children: [
+                    Row2(
+                      icon: Icons.format_size_rounded,
+                      color: const Color(0xFF6AA8FF),
+                      title: 'Text size',
+                      subtitle: '${st.fontSize.round()} px',
+                      trailing: _Stepper(
+                        onMinus: st.fontSize > 8
+                            ? () => vault.updateSettings((s) => s.fontSize -= 1)
+                            : null,
+                        onPlus: st.fontSize < 24
+                            ? () => vault.updateSettings((s) => s.fontSize += 1)
+                            : null,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0D1119),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Tone.c700),
+                        ),
+                        child: Text.rich(
+                          TextSpan(
+                            children: const [
+                              TextSpan(
+                                text: 'root@server',
+                                style: TextStyle(color: Color(0xFF5EE6A8)),
+                              ),
+                              TextSpan(
+                                text: ':',
+                                style: TextStyle(color: Tone.c200),
+                              ),
+                              TextSpan(
+                                text: '~',
+                                style: TextStyle(color: Color(0xFF6AA8FF)),
+                              ),
+                              TextSpan(
+                                text: r'$ ls -la',
+                                style: TextStyle(color: Tone.c100),
+                              ),
+                            ],
+                          ),
+                          style: TextStyle(
+                            fontFamily: 'JetBrainsMono',
+                            fontSize: st.fontSize,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row2(
+                      icon: Icons.autorenew_rounded,
+                      color: const Color(0xFF5EE6A8),
+                      title: 'Reconnect automatically',
+                      subtitle: 'Up to 6 tries when a connection drops',
+                      trailing: Switch(
+                        value: st.autoReconnect,
+                        onChanged: (v) =>
+                            vault.updateSettings((s) => s.autoReconnect = v),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const Divider(height: 1),
-              SwitchListTile(
-                title: const Text('Reconnect automatically'),
-                subtitle: const Text('Try again up to 6 times when a connection drops', style: TextStyle(color: Tone.c400)),
-                value: st.autoReconnect,
-                onChanged: (v) => vault.updateSettings((s) => s.autoReconnect = v),
-              ),
-            ]),
+              const SectionTitle('About'),
+              FadeSlideIn(index: 2, child: _About()),
+            ],
           ),
         ),
-        const SectionTitle('About'),
-        FadeSlideIn(index: 2, child: _About()),
-      ]),
+      ),
+    );
+  }
+}
+
+class _Stepper extends StatelessWidget {
+  const _Stepper({required this.onMinus, required this.onPlus});
+  final VoidCallback? onMinus, onPlus;
+  @override
+  Widget build(BuildContext context) {
+    Widget b(IconData i, VoidCallback? f) => Material(
+      color: Tone.c750,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: f,
+        child: SizedBox.square(
+          dimension: 36,
+          child: Icon(i, size: 18, color: f == null ? Tone.c500 : Tone.c100),
+        ),
+      ),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        b(Icons.remove_rounded, onMinus),
+        const SizedBox(width: 6),
+        b(Icons.add_rounded, onPlus),
+      ],
     );
   }
 }
@@ -67,61 +146,211 @@ class _SyncCard extends StatelessWidget {
     final sync = context.watch<SyncService>();
     final vault = context.watch<Vault>();
     final secrets = vault.syncSecrets;
-    return Container(
-      margin: const EdgeInsets.only(top: 6),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Brand.c500.withValues(alpha: .35)),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Brand.c500.withValues(alpha: .14), Tone.c800]),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
-            child: sync.state == SyncState.syncing
-                ? const SizedBox.square(key: ValueKey('s'), dimension: 26, child: CircularProgressIndicator(strokeWidth: 2.5, color: Brand.c400))
-                : Icon(
-                    key: ValueKey(sync.state),
-                    sync.state == SyncState.error ? Icons.cloud_off_rounded : (secrets != null ? Icons.cloud_done_rounded : Icons.cloud_outlined),
-                    color: sync.state == SyncState.error ? danger : Brand.c400,
-                    size: 28,
+
+    if (secrets == null) {
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          color: Tone.c800,
+          border: Border.all(color: Tone.c700),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                IconTile(Icons.cloud_sync_rounded, Brand.c400, size: 46),
+                SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Cloud sync',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'End-to-end encrypted',
+                        style: TextStyle(
+                          color: Brand.c300,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
-          ),
-          const SizedBox(width: 12),
-          const Expanded(child: Text('Cloud sync', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
-          if (secrets != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: Brand.c500.withValues(alpha: .2), borderRadius: BorderRadius.circular(8)),
-              child: const Text('ON', style: TextStyle(color: Brand.c300, fontSize: 11, fontWeight: FontWeight.w800)),
+                ),
+              ],
             ),
-        ]),
-        const SizedBox(height: 10),
-        if (secrets == null) ...[
-          const Text('Sign in with the account you use in KeyPort on your computer, and your hosts, keys and snippets show up here. Everything is end-to-end encrypted: the server never sees your data or your master password.',
-              style: TextStyle(color: Tone.c300, height: 1.45)),
-          if (sync.error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(sync.error!, style: const TextStyle(color: danger))),
-          const SizedBox(height: 16),
-          Row(children: [
-            Expanded(child: FilledButton(onPressed: () => _openAuth(context, false), child: const Text('Sign in'))),
-            const SizedBox(width: 10),
-            Expanded(child: OutlinedButton(onPressed: () => _openAuth(context, true), child: const Text('Create account'))),
-          ]),
-        ] else ...[
-          Text(secrets.email, style: const TextStyle(color: Tone.c100, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 2),
-          Text(
-            sync.state == SyncState.error
-                ? sync.error ?? 'Sync failed'
-                : (sync.state == SyncState.syncing ? 'Syncing…' : 'Synced ${timeAgo(vault.settings.lastSyncedAt)} · ${Uri.parse(secrets.serverUrl).host}'),
-            style: TextStyle(color: sync.state == SyncState.error ? danger : Tone.c400, fontSize: 12.5),
+            const SizedBox(height: 14),
+            const Text(
+              'Sign in with your KeyPort account to bring hosts, keys and snippets from your computer. The server never sees your data or your master password.',
+              style: TextStyle(color: Tone.c300, height: 1.45),
+            ),
+            if (sync.error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(sync.error!, style: const TextStyle(color: danger)),
+              ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => _openAuth(context, false),
+                    child: const Text('Sign in'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Tone.c700,
+                      foregroundColor: Tone.c100,
+                    ),
+                    onPressed: () => _openAuth(context, true),
+                    child: const Text('Create account'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    final error = sync.state == SyncState.error;
+    final syncing = sync.state == SyncState.syncing;
+    final statusText = error
+        ? (sync.error ?? 'Sync failed')
+        : (syncing
+              ? 'Syncing…'
+              : 'Synced ${timeAgo(vault.settings.lastSyncedAt)}');
+    final statusColor = error
+        ? danger
+        : (syncing ? const Color(0xFFF5C776) : const Color(0xFF5EE6A8));
+    return Group(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Brand.c400, Brand.c600],
+                  ),
+                ),
+                child: Text(
+                  secrets.email.characters.first.toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: Tone.c950,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      secrets.email,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: statusColor,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: statusColor.withValues(alpha: .6),
+                                blurRadius: 6,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            statusText,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: error ? danger : Tone.c300,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Material(
+                color: Brand.c500.withValues(alpha: .15),
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: syncing
+                      ? null
+                      : () async {
+                          try {
+                            await sync.syncNow();
+                            if (context.mounted) toast(context, 'Synced');
+                          } catch (e) {
+                            if (context.mounted) toast(context, e.toString());
+                          }
+                        },
+                  child: SizedBox.square(
+                    dimension: 44,
+                    child: AnimatedRotation(
+                      turns: syncing ? 1 : 0,
+                      duration: const Duration(milliseconds: 900),
+                      child: const Icon(Icons.sync_rounded, color: Brand.c300),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Sync command history'),
-            subtitle: const Text('Commands typed on your computer, for the History sheet', style: TextStyle(color: Tone.c400, fontSize: 12)),
+        ),
+        Row2(
+          icon: Icons.dns_rounded,
+          color: Brand.c400,
+          title: 'Server',
+          subtitle: Uri.parse(secrets.serverUrl).host,
+          trailing: const Icon(Icons.lock_rounded, size: 16, color: Tone.c500),
+        ),
+        Row2(
+          icon: Icons.history_rounded,
+          color: const Color(0xFFC29BFF),
+          title: 'Sync command history',
+          subtitle: 'Commands typed on your computer',
+          trailing: Switch(
             value: vault.settings.syncHistory,
             onChanged: (v) {
               vault.updateSettings((s) {
@@ -131,42 +360,30 @@ class _SyncCard extends StatelessWidget {
               sync.quietSync();
             },
           ),
-          Row(children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: sync.state == SyncState.syncing
-                    ? null
-                    : () async {
-                        try {
-                          await sync.syncNow();
-                          if (context.mounted) toast(context, 'Synced');
-                        } catch (e) {
-                          if (context.mounted) toast(context, e.toString());
-                        }
-                      },
-                icon: const Icon(Icons.sync_rounded),
-                label: const Text('Sync now'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () async {
-                  if (await confirm(context, 'Sign out of sync?', 'Your data stays on this phone. It stops syncing until you sign in again.', ok: 'Sign out')) {
-                    await sync.logout();
-                  }
-                },
-                child: const Text('Sign out'),
-              ),
-            ),
-          ]),
-        ],
-      ]),
+        ),
+        Row2(
+          icon: Icons.logout_rounded,
+          color: danger,
+          title: 'Sign out',
+          titleColor: danger,
+          subtitle: 'Data stays on this phone',
+          onTap: () async {
+            if (await confirm(
+              context,
+              'Sign out of sync?',
+              'Your data stays on this phone. It stops syncing until you sign in again.',
+              ok: 'Sign out',
+            )) {
+              await sync.logout();
+            }
+          },
+        ),
+      ],
     );
   }
 
-  void _openAuth(BuildContext context, bool create) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => SyncAuthPage(create: create)));
+  void _openAuth(BuildContext context, bool create) => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => SyncAuthPage(create: create)));
 }
 
 class SyncAuthPage extends StatefulWidget {
@@ -181,7 +398,9 @@ class _SyncAuthPageState extends State<SyncAuthPage> {
   final _email = TextEditingController();
   final _pass = TextEditingController();
   final _pass2 = TextEditingController();
-  late final _server = TextEditingController(text: Vault.instance.settings.serverUrl);
+  late final _server = TextEditingController(
+    text: Vault.instance.settings.serverUrl,
+  );
   bool _custom = false;
   bool _understand = false;
   bool _busy = false;
@@ -189,7 +408,8 @@ class _SyncAuthPageState extends State<SyncAuthPage> {
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
-    if (widget.create && !_understand) return setState(() => _error = 'Tick the box to confirm you understand.');
+    if (widget.create && !_understand)
+      return setState(() => _error = 'Tick the box to confirm you understand.');
     setState(() {
       _busy = true;
       _error = null;
@@ -214,116 +434,200 @@ class _SyncAuthPageState extends State<SyncAuthPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.create ? 'Create sync account' : 'Sign in to sync')),
-        body: Form(
-          key: _form,
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
-            Center(
-              child: Container(
-                width: 74,
-                height: 74,
-                margin: const EdgeInsets.only(bottom: 22),
-                decoration: BoxDecoration(
-                  color: Brand.c500.withValues(alpha: .14),
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: [BoxShadow(color: Brand.c500.withValues(alpha: .25), blurRadius: 40)],
-                ),
-                child: const Icon(Icons.lock_rounded, color: Brand.c400, size: 34),
+    appBar: AppBar(
+      title: Text(widget.create ? 'Create sync account' : 'Sign in to sync'),
+    ),
+    body: Form(
+      key: _form,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        children: [
+          Center(
+            child: Container(
+              width: 74,
+              height: 74,
+              margin: const EdgeInsets.only(bottom: 22),
+              decoration: BoxDecoration(
+                color: Brand.c500.withValues(alpha: .14),
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: [
+                  BoxShadow(
+                    color: Brand.c500.withValues(alpha: .25),
+                    blurRadius: 40,
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.lock_rounded,
+                color: Brand.c400,
+                size: 34,
               ),
             ),
-            TextFormField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Email'),
-              validator: (v) => v != null && RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim()) ? null : 'Enter a valid email',
-            ),
+          ),
+          TextFormField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            decoration: const InputDecoration(labelText: 'Email'),
+            validator: (v) =>
+                v != null &&
+                    RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim())
+                ? null
+                : 'Enter a valid email',
+          ),
+          const SizedBox(height: 12),
+          PasswordField(
+            controller: _pass,
+            label: 'Master password',
+            validator: (v) => widget.create && (v ?? '').length < 10
+                ? 'At least 10 characters'
+                : ((v ?? '').isEmpty ? 'Required' : null),
+          ),
+          if (widget.create) ...[
             const SizedBox(height: 12),
             PasswordField(
-              controller: _pass,
-              label: 'Master password',
-              validator: (v) => widget.create && (v ?? '').length < 10 ? 'At least 10 characters' : ((v ?? '').isEmpty ? 'Required' : null),
+              controller: _pass2,
+              label: 'Repeat master password',
+              validator: (v) =>
+                  v != _pass.text ? 'Passwords do not match' : null,
             ),
-            if (widget.create) ...[
-              const SizedBox(height: 12),
-              PasswordField(controller: _pass2, label: 'Repeat master password', validator: (v) => v != _pass.text ? 'Passwords do not match' : null),
-              const SizedBox(height: 10),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                activeColor: Brand.c500,
-                value: _understand,
-                onChanged: (v) => setState(() => _understand = v ?? false),
-                title: const Text('I understand that nobody can recover my data if I forget this master password.', style: TextStyle(fontSize: 13, color: Tone.c300)),
-              ),
-            ],
-            const SizedBox(height: 6),
-            SwitchListTile(
+            const SizedBox(height: 10),
+            CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Use my own sync server', style: TextStyle(fontSize: 14)),
-              value: _custom,
-              onChanged: (v) => setState(() => _custom = v),
+              controlAffinity: ListTileControlAffinity.leading,
+              activeColor: Brand.c500,
+              value: _understand,
+              onChanged: (v) => setState(() => _understand = v ?? false),
+              title: const Text(
+                'I understand that nobody can recover my data if I forget this master password.',
+                style: TextStyle(fontSize: 13, color: Tone.c300),
+              ),
             ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 200),
-              child: _custom
-                  ? TextFormField(controller: _server, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Server address'))
-                  : const SizedBox(width: double.infinity),
+          ],
+          const SizedBox(height: 6),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text(
+              'Use my own sync server',
+              style: TextStyle(fontSize: 14),
             ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 200),
-              child: _error == null
-                  ? const SizedBox(width: double.infinity)
-                  : Padding(padding: const EdgeInsets.only(top: 14), child: Text(_error!, style: const TextStyle(color: danger))),
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _busy ? null : _submit,
-              child: _busy
-                  ? const Row(mainAxisSize: MainAxisSize.min, children: [
-                      SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Tone.c950)),
+            value: _custom,
+            onChanged: (v) => setState(() => _custom = v),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            child: _custom
+                ? TextFormField(
+                    controller: _server,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      labelText: 'Server address',
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            child: _error == null
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: Text(_error!, style: const TextStyle(color: danger)),
+                  ),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _busy ? null : _submit,
+            child: _busy
+                ? const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: Tone.c950,
+                        ),
+                      ),
                       SizedBox(width: 12),
                       Text('Unlocking (takes a few seconds)…'),
-                    ])
-                  : Text(widget.create ? 'Create account' : 'Sign in'),
-            ),
-          ]),
-        ),
-      );
+                    ],
+                  )
+                : Text(widget.create ? 'Create account' : 'Sign in'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _About extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => Card2(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Image.asset('assets/icon.png', width: 44, height: 44),
-            const SizedBox(width: 12),
+  Widget build(BuildContext context) => Group(
+    children: [
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.asset('assets/icon.png', width: 52, height: 52),
+            ),
+            const SizedBox(width: 14),
             Expanded(
               child: FutureBuilder<PackageInfo>(
                 future: PackageInfo.fromPlatform(),
-                builder: (_, snap) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('KeyPort', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-                  Text('Version ${snap.data?.version ?? ''}', style: const TextStyle(color: Tone.c400, fontSize: 12.5)),
-                ]),
+                builder: (_, snap) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'KeyPort',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 18,
+                      ),
+                    ),
+                    Text(
+                      'Version ${snap.data?.version ?? ''} · Free and open source',
+                      style: const TextStyle(color: Tone.c400, fontSize: 12.5),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ]),
-          const SizedBox(height: 12),
-          const Text('Your keys. Your ports. Your servers. A free and open source SSH client.', style: TextStyle(color: Tone.c300, height: 1.4)),
-          const SizedBox(height: 12),
-          InkWell(
-            onTap: () => launchUrl(Uri.parse('https://github.com/ashraful3ra'), mode: LaunchMode.externalApplication),
-            child: const Text.rich(TextSpan(children: [
-              TextSpan(text: 'Made by ', style: TextStyle(color: Tone.c400)),
-              TextSpan(text: 'Ashraful Islam', style: TextStyle(color: Brand.c400, fontWeight: FontWeight.w700)),
-            ])),
-          ),
-          const SizedBox(height: 6),
-          InkWell(
-            onTap: () => launchUrl(Uri.parse('https://github.com/ashraful3ra/keyport'), mode: LaunchMode.externalApplication),
-            child: const Text('github.com/ashraful3ra/keyport', style: TextStyle(color: Brand.c400)),
-          ),
-        ]),
-      );
+          ],
+        ),
+      ),
+      Row2(
+        icon: Icons.favorite_rounded,
+        color: const Color(0xFFF472B6),
+        title: 'Made by Ashraful Islam',
+        subtitle: 'github.com/ashraful3ra',
+        trailing: const Icon(
+          Icons.open_in_new_rounded,
+          size: 18,
+          color: Tone.c400,
+        ),
+        onTap: () => launchUrl(
+          Uri.parse('https://github.com/ashraful3ra'),
+          mode: LaunchMode.externalApplication,
+        ),
+      ),
+      Row2(
+        icon: Icons.code_rounded,
+        color: const Color(0xFF6AA8FF),
+        title: 'Source code',
+        subtitle: 'github.com/ashraful3ra/keyport',
+        trailing: const Icon(
+          Icons.open_in_new_rounded,
+          size: 18,
+          color: Tone.c400,
+        ),
+        onTap: () => launchUrl(
+          Uri.parse('https://github.com/ashraful3ra/keyport'),
+          mode: LaunchMode.externalApplication,
+        ),
+      ),
+    ],
+  );
 }

@@ -27,8 +27,15 @@ const danger = Color(0xFFF7768E);
 
 /// The palette used for hosts that have no color of their own.
 const hostColors = [
-  Color(0xFF3EE3C8), Color(0xFF6AA8FF), Color(0xFFC29BFF), Color(0xFFF472B6),
-  Color(0xFFFB923C), Color(0xFFF5C776), Color(0xFF5EE6A8), Color(0xFFF7768E), Color(0xFF94A3B8),
+  Color(0xFF3EE3C8),
+  Color(0xFF6AA8FF),
+  Color(0xFFC29BFF),
+  Color(0xFFF472B6),
+  Color(0xFFFB923C),
+  Color(0xFFF5C776),
+  Color(0xFF5EE6A8),
+  Color(0xFFF7768E),
+  Color(0xFF94A3B8),
 ];
 
 Color colorFor(String seed, [String? chosen]) {
@@ -46,7 +53,8 @@ Color? parseHex(String? hex) {
   return Color(0xFF000000 | int.parse(hex.substring(1), radix: 16));
 }
 
-String toHex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+String toHex(Color c) =>
+    '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 
 ThemeData buildTheme() {
   final scheme = const ColorScheme.dark(
@@ -79,7 +87,11 @@ ThemeData buildTheme() {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(color: Tone.c100, fontSize: 20, fontWeight: FontWeight.w700),
+      titleTextStyle: TextStyle(
+        color: Tone.c100,
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -89,7 +101,9 @@ ThemeData buildTheme() {
       floatingLabelStyle: const TextStyle(color: Brand.c400),
       border: border,
       enabledBorder: border,
-      focusedBorder: border.copyWith(borderSide: const BorderSide(color: Brand.c500, width: 1.5)),
+      focusedBorder: border.copyWith(
+        borderSide: const BorderSide(color: Brand.c500, width: 1.5),
+      ),
       errorBorder: border.copyWith(borderSide: const BorderSide(color: danger)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     ),
@@ -110,7 +124,9 @@ ThemeData buildTheme() {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     ),
-    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: Brand.c400)),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: Brand.c400),
+    ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Tone.c850,
       indicatorColor: Brand.c500.withValues(alpha: .18),
@@ -124,7 +140,9 @@ ThemeData buildTheme() {
         ),
       ),
       iconTheme: WidgetStateProperty.resolveWith(
-        (s) => IconThemeData(color: s.contains(WidgetState.selected) ? Brand.c300 : Tone.c300),
+        (s) => IconThemeData(
+          color: s.contains(WidgetState.selected) ? Brand.c300 : Tone.c300,
+        ),
       ),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
@@ -141,7 +159,10 @@ ThemeData buildTheme() {
     popupMenuTheme: PopupMenuThemeData(
       color: Tone.c750,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Tone.c600)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Tone.c600),
+      ),
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: Tone.c700,
@@ -150,13 +171,38 @@ ThemeData buildTheme() {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Tone.c950 : Tone.c300),
-      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Brand.c400 : Tone.c700),
-      trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? Colors.white : Tone.c300,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? Brand.c500 : Tone.c700,
+      ),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (s) =>
+            s.contains(WidgetState.selected) ? Colors.transparent : Tone.c600,
+      ),
+      thumbIcon: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? const Icon(Icons.check_rounded, size: 16, color: Brand.c600)
+            : null,
+      ),
     ),
-    listTileTheme: const ListTileThemeData(iconColor: Tone.c300, textColor: Tone.c100),
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
-    }),
+    sliderTheme: SliderThemeData(
+      activeTrackColor: Brand.c400,
+      inactiveTrackColor: Tone.c600,
+      thumbColor: Colors.white,
+      overlayColor: Brand.c400.withValues(alpha: .15),
+      trackHeight: 4,
+      tickMarkShape: SliderTickMarkShape.noTickMark,
+      showValueIndicator: ShowValueIndicator.never,
+      year2023: false,
+    ),
+    listTileTheme: const ListTileThemeData(
+      iconColor: Tone.c300,
+      textColor: Tone.c100,
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {TargetPlatform.android: FadeForwardsPageTransitionsBuilder()},
+    ),
   );
 }

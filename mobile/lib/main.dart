@@ -15,12 +15,14 @@ import 'ui/terminals.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: Tone.c850,
-    systemNavigationBarIconBrightness: Brightness.light,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: Tone.c850,
+      systemNavigationBarIconBrightness: Brightness.light,
+    ),
+  );
   await Vault.instance.load();
   await SyncService.instance.init();
   installPrompts();
@@ -32,19 +34,19 @@ class KeyPortApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MultiProvider(
-        providers: [
-          ChangeNotifierProvider.value(value: Vault.instance),
-          ChangeNotifierProvider.value(value: SyncService.instance),
-          ChangeNotifierProvider.value(value: SessionManager.instance),
-        ],
-        child: MaterialApp(
-          title: 'KeyPort',
-          debugShowCheckedModeBanner: false,
-          navigatorKey: navigatorKey,
-          theme: buildTheme(),
-          home: const HomeShell(),
-        ),
-      );
+    providers: [
+      ChangeNotifierProvider.value(value: Vault.instance),
+      ChangeNotifierProvider.value(value: SyncService.instance),
+      ChangeNotifierProvider.value(value: SessionManager.instance),
+    ],
+    child: MaterialApp(
+      title: 'KeyPort',
+      debugShowCheckedModeBanner: false,
+      navigatorKey: navigatorKey,
+      theme: buildTheme(),
+      home: const HomeShell(),
+    ),
+  );
 }
 
 class HomeShell extends StatefulWidget {
@@ -90,24 +92,81 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         switchInCurve: Curves.easeOutCubic,
         transitionBuilder: (child, a) => FadeTransition(
           opacity: a,
-          child: SlideTransition(position: Tween(begin: const Offset(0, .02), end: Offset.zero).animate(a), child: child),
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, .02),
+              end: Offset.zero,
+            ).animate(a),
+            child: child,
+          ),
         ),
         child: KeyedSubtree(key: ValueKey(_tab), child: pages[_tab]),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          const NavigationDestination(icon: Icon(Icons.dns_outlined), selectedIcon: Icon(Icons.dns_rounded), label: 'Hosts'),
-          NavigationDestination(
-            icon: Badge(isLabelVisible: open > 0, label: Text('$open'), backgroundColor: Brand.c500, textColor: Tone.c950, child: const Icon(Icons.terminal_outlined)),
-            selectedIcon: Badge(isLabelVisible: open > 0, label: Text('$open'), backgroundColor: Brand.c500, textColor: Tone.c950, child: const Icon(Icons.terminal_rounded)),
-            label: 'Terminals',
+      bottomNavigationBar: Container(
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        decoration: BoxDecoration(
+          color: Tone.c850,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: Tone.c700),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x66000000),
+              blurRadius: 24,
+              offset: Offset(0, 10),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SafeArea(
+          top: false,
+          child: NavigationBar(
+            backgroundColor: Colors.transparent,
+            height: 64,
+            labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+            animationDuration: const Duration(milliseconds: 400),
+            selectedIndex: _tab,
+            onDestinationSelected: (i) => setState(() => _tab = i),
+            destinations: [
+              const NavigationDestination(
+                icon: Icon(Icons.dns_outlined),
+                selectedIcon: Icon(Icons.dns_rounded),
+                label: 'Hosts',
+              ),
+              NavigationDestination(
+                icon: Badge(
+                  isLabelVisible: open > 0,
+                  label: Text('$open'),
+                  backgroundColor: Brand.c500,
+                  textColor: Tone.c950,
+                  child: const Icon(Icons.terminal_outlined),
+                ),
+                selectedIcon: Badge(
+                  isLabelVisible: open > 0,
+                  label: Text('$open'),
+                  backgroundColor: Brand.c500,
+                  textColor: Tone.c950,
+                  child: const Icon(Icons.terminal_rounded),
+                ),
+                label: 'Terminals',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.key_outlined),
+                selectedIcon: Icon(Icons.key_rounded),
+                label: 'Keychain',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.code_outlined),
+                selectedIcon: Icon(Icons.code_rounded),
+                label: 'Snippets',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.settings_outlined),
+                selectedIcon: Icon(Icons.settings_rounded),
+                label: 'Settings',
+              ),
+            ],
           ),
-          const NavigationDestination(icon: Icon(Icons.key_outlined), selectedIcon: Icon(Icons.key_rounded), label: 'Keychain'),
-          const NavigationDestination(icon: Icon(Icons.code_outlined), selectedIcon: Icon(Icons.code_rounded), label: 'Snippets'),
-          const NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: 'Settings'),
-        ],
+        ),
       ),
     );
   }

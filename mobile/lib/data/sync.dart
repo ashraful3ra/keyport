@@ -64,15 +64,24 @@ class SyncService extends ChangeNotifier {
   static String normalizeServer(String input) {
     final uri = Uri.tryParse(input.trim());
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
-      throw SyncError('Enter a valid server address, like https://coderxbd.com');
+      throw SyncError(
+        'Enter a valid server address, like https://coderxbd.com',
+      );
     }
     final local = ['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host);
-    if (uri.scheme != 'https' && !(local && uri.scheme == 'http')) throw SyncError('The sync server must use https://');
+    if (uri.scheme != 'https' && !(local && uri.scheme == 'http'))
+      throw SyncError('The sync server must use https://');
     final path = uri.path.replaceAll(RegExp(r'/+$'), '');
     return '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}$path';
   }
 
-  Future<Map<String, dynamic>> _request(String server, String path, {String method = 'GET', Object? body, String? token}) async {
+  Future<Map<String, dynamic>> _request(
+    String server,
+    String path, {
+    String method = 'GET',
+    Object? body,
+    String? token,
+  }) async {
     final uri = Uri.parse('$server/api/v1/sync$path');
     final headers = {
       'Accept': 'application/json',
@@ -84,32 +93,59 @@ class SyncService extends ChangeNotifier {
     try {
       final req = http.Request(method, uri)..headers.addAll(headers);
       if (body != null) req.body = jsonEncode(body);
-      res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 30)));
+      res = await http.Response.fromStream(
+        await req.send().timeout(const Duration(seconds: 30)),
+      );
     } catch (_) {
-      throw SyncError("Can't reach ${uri.host}. Check your connection.", code: 'network');
+      throw SyncError(
+        "Can't reach ${uri.host}. Check your connection.",
+        code: 'network',
+      );
     }
     dynamic data;
     try {
       data = jsonDecode(res.body);
     } catch (_) {}
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      if (res.statusCode == 429) throw SyncError('Too many attempts. Wait a minute and try again.', code: 'rate_limited', status: 429);
+      if (res.statusCode == 429)
+        throw SyncError(
+          'Too many attempts. Wait a minute and try again.',
+          code: 'rate_limited',
+          status: 429,
+        );
       if (data is! Map) {
         if (res.statusCode >= 500) {
-          throw SyncError('The sync server had an error (HTTP ${res.statusCode}). Try again later.', status: res.statusCode);
+          throw SyncError(
+            'The sync server had an error (HTTP ${res.statusCode}). Try again later.',
+            status: res.statusCode,
+          );
         }
-        throw SyncError('That address is not a KeyPort sync server.', code: 'not_sync_server', status: res.statusCode);
+        throw SyncError(
+          'That address is not a KeyPort sync server.',
+          code: 'not_sync_server',
+          status: res.statusCode,
+        );
       }
       String? fieldError;
       final errors = data['errors'];
       if (errors is Map && errors.isNotEmpty) {
         final first = errors.values.first;
-        if (first is List && first.isNotEmpty) fieldError = first.first.toString();
+        if (first is List && first.isNotEmpty)
+          fieldError = first.first.toString();
       }
-      throw SyncError(fieldError ?? data['message']?.toString() ?? 'The server answered ${res.statusCode}.',
-          code: data['code']?.toString() ?? 'error', status: res.statusCode);
+      throw SyncError(
+        fieldError ??
+            data['message']?.toString() ??
+            'The server answered ${res.statusCode}.',
+        code: data['code']?.toString() ?? 'error',
+        status: res.statusCode,
+      );
     }
-    if (data is! Map<String, dynamic>) throw SyncError('That address is not a KeyPort sync server.', code: 'not_sync_server');
+    if (data is! Map<String, dynamic>)
+      throw SyncError(
+        'That address is not a KeyPort sync server.',
+        code: 'not_sync_server',
+      );
     return data;
   }
 
@@ -119,23 +155,37 @@ class SyncService extends ChangeNotifier {
       final a = await DeviceInfoPlugin().androidInfo;
       name = '${a.manufacturer} ${a.model}'.trim();
     } catch (_) {}
-    return {'name': name.length > 100 ? name.substring(0, 100) : name, 'platform': 'android'};
+    return {
+      'name': name.length > 100 ? name.substring(0, 100) : name,
+      'platform': 'android',
+    };
   }
 
-  static Rec _strip(Rec r) => Map.of(r)..remove('dirty')..remove('revision');
+  static Rec _strip(Rec r) => Map.of(r)
+    ..remove('dirty')
+    ..remove('revision');
 
   static bool _same(Rec a, Rec b) {
     String norm(Rec r) {
-      final e = _strip(r).entries.toList()..sort((x, y) => x.key.compareTo(y.key));
-      return jsonEncode([for (final x in e) [x.key, x.value]]);
+      final e = _strip(r).entries.toList()
+        ..sort((x, y) => x.key.compareTo(y.key));
+      return jsonEncode([
+        for (final x in e) [x.key, x.value],
+      ]);
     }
+
     return norm(a) == norm(b);
   }
 
   Future<Map<String, dynamic>?> _decrypt(SyncSecrets s, Map item) async {
     try {
-      final p = jsonDecode(await openText(base64.decode(s.vaultKey), item['blob'] as String)) as Map<String, dynamic>;
-      if (p['v'] != 1 || (p['kind'] != 'item' && p['kind'] != 'history') || (p['data'] as Map?)?['id'] != item['id']) return null;
+      final p = jsonDecode(
+        await openText(base64.decode(s.vaultKey), item['blob'] as String),
+      ) as Map<String, dynamic>;
+      if (p['v'] != 1 ||
+          (p['kind'] != 'item' && p['kind'] != 'history') ||
+          (p['data'] as Map?)?['id'] != item['id'])
+        return null;
       return p;
     } catch (_) {
       debugPrint('sync: could not decrypt ${item['id']}');
@@ -151,7 +201,10 @@ class SyncService extends ChangeNotifier {
     final data = Map<String, dynamic>.from(p['data'] as Map);
     final local = _vault.find(kind, item['id'] as String);
     final revision = (item['revision'] as num).toInt();
-    if (local == null || local['dirty'] != true || (data['updatedAt'] as num) > (local['updatedAt'] as num) || _same(local, data)) {
+    if (local == null ||
+        local['dirty'] != true ||
+        (data['updatedAt'] as num) > (local['updatedAt'] as num) ||
+        _same(local, data)) {
       _vault.applyRemote(kind, data, revision);
       return true;
     }
@@ -166,7 +219,11 @@ class SyncService extends ChangeNotifier {
     var changed = false;
 
     for (;;) {
-      final page = await _request(s.serverUrl, '/items?since=$cursor', token: s.token);
+      final page = await _request(
+        s.serverUrl,
+        '/items?since=$cursor',
+        token: s.token,
+      );
       if (page['reset'] == true) {
         cursor = 0;
         _vault.resetSyncState();
@@ -190,15 +247,30 @@ class SyncService extends ChangeNotifier {
             {
               'id': r['id'],
               'base_revision': r['revision'] ?? 0,
-              'blob': await sealText(key, jsonEncode({'v': 1, 'kind': kind, 'data': _strip(r)})),
+              'blob': await sealText(
+                key,
+                jsonEncode({'v': 1, 'kind': kind, 'data': _strip(r)}),
+              ),
               'deleted': r['deletedAt'] != null,
-            }
+            },
         ];
-        final res = await _request(s.serverUrl, '/items', method: 'POST', token: s.token, body: {'items': body});
+        final res = await _request(
+          s.serverUrl,
+          '/items',
+          method: 'POST',
+          token: s.token,
+          body: {'items': body},
+        );
         final byId = {for (final b in batch) b.$2['id']: b};
         for (final a in res['accepted'] as List) {
           final b = byId[a['id']];
-          if (b != null) _vault.markPushed(b.$1, a['id'] as String, (a['revision'] as num).toInt(), b.$2['updatedAt'] as num);
+          if (b != null)
+            _vault.markPushed(
+              b.$1,
+              a['id'] as String,
+              (a['revision'] as num).toInt(),
+              b.$2['updatedAt'] as num,
+            );
         }
         for (final c in res['conflicts'] as List) {
           changed = await _merge(s, c as Map) || changed;
@@ -247,7 +319,8 @@ class SyncService extends ChangeNotifier {
     return f;
   }
 
-  void quietSync() => syncNow().catchError((Object e) => debugPrint('sync: $e'));
+  void quietSync() =>
+      syncNow().catchError((Object e) => debugPrint('sync: $e'));
 
   Future<void> _signIn(SyncSecrets s) async {
     _vault.resetSyncState();
@@ -264,35 +337,81 @@ class SyncService extends ChangeNotifier {
   Future<void> register(String server, String email, String password) async {
     final serverUrl = normalizeServer(server);
     final info = await _request(serverUrl, '');
-    if (info['service'] != 'keyport-sync') throw SyncError('That address is not a KeyPort sync server.');
-    if (info['registration'] != true) throw SyncError('This server is not accepting new accounts.');
+    if (info['service'] != 'keyport-sync')
+      throw SyncError('That address is not a KeyPort sync server.');
+    if (info['registration'] != true)
+      throw SyncError('This server is not accepting new accounts.');
     final mail = email.trim().toLowerCase();
     final kdf = Kdf.fresh();
     final keys = await deriveKeys(password, kdf);
     final vaultKey = randomBytes(32);
-    final res = await _request(serverUrl, '/register', method: 'POST', body: {
-      'email': mail,
-      'auth_key': keys.authKey,
-      'kdf': kdf.toJson(),
-      'protected_vault_key': await sealText(keys.masterKey, base64.encode(vaultKey)),
-      'device': await _device(),
-    });
-    await _signIn(SyncSecrets(serverUrl: serverUrl, email: mail, token: res['token'] as String, vaultKey: base64.encode(vaultKey)));
+    final res = await _request(
+      serverUrl,
+      '/register',
+      method: 'POST',
+      body: {
+        'email': mail,
+        'auth_key': keys.authKey,
+        'kdf': kdf.toJson(),
+        'protected_vault_key': await sealText(
+          keys.masterKey,
+          base64.encode(vaultKey),
+        ),
+        'device': await _device(),
+      },
+    );
+    await _signIn(
+      SyncSecrets(
+        serverUrl: serverUrl,
+        email: mail,
+        token: res['token'] as String,
+        vaultKey: base64.encode(vaultKey),
+      ),
+    );
   }
 
   Future<void> login(String server, String email, String password) async {
     final serverUrl = normalizeServer(server);
     final mail = email.trim().toLowerCase();
-    final pre = await _request(serverUrl, '/prelogin', method: 'POST', body: {'email': mail});
-    final keys = await deriveKeys(password, Kdf.fromJson(Map<String, dynamic>.from(pre['kdf'] as Map)));
-    final res = await _request(serverUrl, '/login', method: 'POST', body: {'email': mail, 'auth_key': keys.authKey, 'device': await _device()});
+    final pre = await _request(
+      serverUrl,
+      '/prelogin',
+      method: 'POST',
+      body: {'email': mail},
+    );
+    final keys = await deriveKeys(
+      password,
+      Kdf.fromJson(Map<String, dynamic>.from(pre['kdf'] as Map)),
+    );
+    final res = await _request(
+      serverUrl,
+      '/login',
+      method: 'POST',
+      body: {
+        'email': mail,
+        'auth_key': keys.authKey,
+        'device': await _device(),
+      },
+    );
     String vaultKey;
     try {
-      vaultKey = await openText(keys.masterKey, res['protected_vault_key'] as String);
+      vaultKey = await openText(
+        keys.masterKey,
+        res['protected_vault_key'] as String,
+      );
     } catch (_) {
-      throw SyncError('Could not unlock the synced vault with this master password.');
+      throw SyncError(
+        'Could not unlock the synced vault with this master password.',
+      );
     }
-    await _signIn(SyncSecrets(serverUrl: serverUrl, email: mail, token: res['token'] as String, vaultKey: vaultKey));
+    await _signIn(
+      SyncSecrets(
+        serverUrl: serverUrl,
+        email: mail,
+        token: res['token'] as String,
+        vaultKey: vaultKey,
+      ),
+    );
   }
 
   Future<void> _signOutLocally() async {
@@ -325,7 +444,12 @@ class SyncService extends ChangeNotifier {
   Future<void> revokeDevice(int id) async {
     final s = _vault.syncSecrets;
     if (s == null) return;
-    await _request(s.serverUrl, '/devices/$id', method: 'DELETE', token: s.token);
+    await _request(
+      s.serverUrl,
+      '/devices/$id',
+      method: 'DELETE',
+      token: s.token,
+    );
   }
 
   void _schedule() {

@@ -19,7 +19,8 @@ const EVENTS = new Set([
   'win:maximized',
   'update:available',
   'update:progress',
-  'update:open'
+  'update:open',
+  'sync:status'
 ])
 
 const api = {

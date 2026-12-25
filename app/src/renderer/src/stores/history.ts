@@ -9,6 +9,10 @@ export const useHistory = defineStore('history', () => {
   async function load(): Promise<void> {
     entries.value = await api.history.list()
   }
+  // Synced history arrives with vault changes from other devices.
+  api.on('vault:changed', (p: { source?: string } | null) => {
+    if (p?.source === 'sync') void load()
+  })
 
   async function add(command: string, hostId: string, hostLabel: string): Promise<void> {
     const saved = await api.history.add(command, hostId, hostLabel)

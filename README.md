@@ -26,7 +26,7 @@ Most good-looking SSH clients are closed source, want an account and keep your s
 - **Open source (GPL-3.0)**: read every line that touches your keys.
 - **No account, no telemetry**: it works fully offline.
 - **Your data stays yours**: the vault is encrypted with your system keyring.
-- **Self-hosted sync is coming**: end-to-end encrypted, on your own server ([design](docs/SYNC.md)).
+- **End-to-end encrypted cloud sync**: your vault on every device, readable only by you ([how it works](docs/SYNC.md)).
 - **Works on every major distro**: one build runs on Ubuntu, Debian, Fedora, AlmaLinux, Rocky and RHEL.
 
 ## Features
@@ -83,6 +83,13 @@ Most good-looking SSH clients are closed source, want an account and keep your s
 - **Known hosts** manager
 - Sandboxed, context-isolated UI with no Node.js access
 
+### ☁️ Cloud sync
+- **End-to-end encrypted** sync of hosts, groups, keys, snippets, port forwards and known hosts between your devices
+- Your master password never leaves the device: items are sealed with XChaCha20-Poly1305 under keys derived with Argon2id, so the server only stores ciphertext
+- Create an account right from the app (**Settings → Cloud Sync**). The default server is `coderxbd.com`, or enter your own
+- Optional, encrypted command history sync, device list, storage usage, and sign out or delete the account any time
+- Details in [docs/SYNC.md](docs/SYNC.md)
+
 ### 🔔 Updates
 - Checks GitHub for a new release at startup and every 6 hours, and shows a **desktop notification** plus an **Update** button in the title bar
 - **One-click update** in the same format you installed: the AppImage replaces itself, `.deb` and `.rpm` install through your system's password prompt (`pkexec`)
@@ -118,7 +125,7 @@ Download the file for your system from the [**latest release**](https://github.c
 - The AppImage needs FUSE 2. On Ubuntu 22.04+: `sudo apt install libfuse2t64` (or `libfuse2` on older releases). On distros that block unprivileged user namespaces, the AppImage starts with `--no-sandbox`.
 - To keep the vault encrypted you need a keyring service. GNOME and KDE already have one. On minimal systems, install `gnome-keyring`.
 
-**Updating**: from 0.1.2 on, KeyPort tells you when a new version is out and updates itself in one click. Versions 0.1.0 and 0.1.1 don't have the updater, so install 0.1.2 or later once by hand.
+**Updating**: from 0.2.0 on, KeyPort tells you when a new version is out and updates itself in one click. Versions 0.1.0 and 0.1.1 don't have the updater, so install 0.2.0 or later once by hand.
 
 **Supported**: Ubuntu 20.04+, Debian 11+, Linux Mint 20+, Fedora 38+, AlmaLinux / Rocky / RHEL 8 and 9 (glibc 2.28 or newer), x86_64, X11 or Wayland. On openSUSE, Arch and other distros, use the AppImage or the tar.gz.
 
@@ -180,7 +187,7 @@ app/
   src/shared/        types and app metadata used by both sides
   build/             icons and packaging hooks
   scripts/           native module build for glibc 2.28
-docs/                sync design, screenshots
+docs/                sync protocol, screenshots
 ```
 
 ## Roadmap
@@ -197,7 +204,7 @@ docs/                sync design, screenshots
 - [x] Host key verification and an encrypted vault
 - [x] Linux packages: AppImage, deb, rpm, tar.gz
 - [x] Update notifications and one-click updates
-- [ ] **End-to-end encrypted cloud sync** with a self-hostable server ([design](docs/SYNC.md))
+- [x] **End-to-end encrypted cloud sync** ([how it works](docs/SYNC.md))
 - [ ] Split panes
 - [ ] Jump hosts (ProxyJump)
 - [ ] Windows build

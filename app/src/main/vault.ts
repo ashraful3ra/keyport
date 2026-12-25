@@ -6,11 +6,24 @@ import { DEFAULT_SETTINGS, type HistoryEntry, type Settings, type VaultItem } fr
 
 const HISTORY_LIMIT = 2000
 
+/** Cloud sync credentials. Kept out of Settings so they never reach the renderer. */
+export interface SyncSecrets {
+  serverUrl: string
+  email: string
+  token: string
+  /** base64 of the 32 byte vault key that encrypts every synced item. */
+  vaultKey: string
+}
+
+export type SyncKind = 'item' | 'history'
+export type SyncRecord = VaultItem | HistoryEntry
+
 interface VaultFile {
   version: 1
   items: Record<string, VaultItem>
   settings: Settings
   history: HistoryEntry[]
+  syncSecrets?: SyncSecrets | null
 }
 
 /**
@@ -27,6 +40,13 @@ class Vault {
   private writesInProgress = 0
   private migratePlain = false
   encrypted = false
+  /** Called after a local change, so sync can push it. Not called for changes that came from sync. */
+  onLocalChange: () => void = () => {}
+
+  private changed(): void {
+    this.scheduleSave()
+    this.onLocalChange()
+  }
 
   private get encPath(): string {
     return join(this.dir, 'vault.dat')
@@ -67,6 +87,7 @@ class Vault {
       version: 1,
       items: parsed.items ?? {},
       history: parsed.history ?? [],
+      syncSecrets: parsed.syncSecrets ?? null,
       settings: {
         ...structuredClone(DEFAULT_SETTINGS),
         ...parsed.settings,
@@ -158,7 +179,7 @@ class Vault {
       dirty: true
     } as VaultItem
     this.data.items[item.id] = item
-    this.scheduleSave()
+    this.changed()
     return item
   }
 
@@ -188,7 +209,7 @@ class Vault {
         other.dirty = true
       }
     }
-    this.scheduleSave()
+    this.changed()
   }
 
   getSettings(): Settings {
@@ -214,7 +235,7 @@ class Vault {
     const existing = this.data.history.find((h) => h.command === cmd && h.hostId === hostId)
     if (existing) {
       Object.assign(existing, { count: existing.deletedAt ? 1 : existing.count + 1, hostLabel, updatedAt: now, deletedAt: null, dirty: true })
-      this.scheduleSave()
+      this.changed()
       return existing
     }
     const entry: HistoryEntry = { id: randomUUID(), command: cmd, hostId, hostLabel, count: 1, createdAt: now, updatedAt: now, revision: 0, dirty: true }
@@ -222,9 +243,9 @@ class Vault {
     const live = this.data.history.filter((h) => !h.deletedAt)
     if (live.length > HISTORY_LIMIT) {
       const oldest = live.sort((a, b) => a.updatedAt - b.updatedAt).slice(0, live.length - HISTORY_LIMIT)
-      for (const h of oldest) h.deletedAt = now
+      for (const h of oldest) Object.assign(h, { deletedAt: now, updatedAt: now, dirty: true })
     }
-    this.scheduleSave()
+    this.changed()
     return entry
   }
 
@@ -233,16 +254,70 @@ class Vault {
     for (const h of this.data.history) {
       if (ids.includes(h.id)) Object.assign(h, { deletedAt: now, updatedAt: now, dirty: true })
     }
-    this.scheduleSave()
+    this.changed()
   }
 
   clearHistory(): void {
     this.removeHistory(this.data.history.map((h) => h.id))
   }
 
-  /** Used by the future sync engine: every item, including tombstones. */
-  rawItems(): VaultItem[] {
-    return Object.values(this.data.items)
+  // ---------- cloud sync ----------
+
+  get syncSecrets(): SyncSecrets | null {
+    return this.data.syncSecrets ?? null
+  }
+
+  setSyncSecrets(secrets: SyncSecrets | null): void {
+    this.data.syncSecrets = secrets
+    this.scheduleSave()
+  }
+
+  /** Every record, tombstones included, that should go to the server. */
+  dirtyRecords(includeHistory: boolean): { kind: SyncKind; record: SyncRecord }[] {
+    const out: { kind: SyncKind; record: SyncRecord }[] = []
+    for (const record of Object.values(this.data.items)) if (record.dirty) out.push({ kind: 'item', record })
+    if (includeHistory) for (const record of this.data.history) if (record.dirty) out.push({ kind: 'history', record })
+    return out
+  }
+
+  find(kind: SyncKind, id: string): SyncRecord | undefined {
+    return kind === 'item' ? this.data.items[id] : this.data.history.find((h) => h.id === id)
+  }
+
+  /** Stores a record that came from the server, as synced. */
+  applyRemote(kind: SyncKind, record: SyncRecord, revision: number): void {
+    const clean = { ...record, revision, dirty: false }
+    if (kind === 'item') this.data.items[clean.id] = clean as VaultItem
+    else {
+      const i = this.data.history.findIndex((h) => h.id === clean.id)
+      if (i >= 0) this.data.history[i] = clean as HistoryEntry
+      else this.data.history.push(clean as HistoryEntry)
+    }
+    this.scheduleSave()
+  }
+
+  /** The server accepted a push. The record stays dirty if it changed again meanwhile. */
+  markPushed(kind: SyncKind, id: string, revision: number, pushedUpdatedAt: number): void {
+    const record = this.find(kind, id)
+    if (!record) return
+    record.revision = revision
+    if (record.updatedAt === pushedUpdatedAt) record.dirty = false
+    this.scheduleSave()
+  }
+
+  setBaseRevision(kind: SyncKind, id: string, revision: number): void {
+    const record = this.find(kind, id)
+    if (record) record.revision = revision
+    this.scheduleSave()
+  }
+
+  /** Treat every record as never synced, e.g. after signing in to a different account. */
+  resetSyncState(): void {
+    for (const r of [...Object.values(this.data.items), ...this.data.history]) {
+      r.revision = 0
+      r.dirty = true
+    }
+    this.scheduleSave()
   }
 }
 

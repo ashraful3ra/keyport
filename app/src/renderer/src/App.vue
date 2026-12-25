@@ -20,6 +20,7 @@ import { useSettings } from '@/stores/settings'
 import { useTabs } from '@/stores/tabs'
 import { useUi } from '@/stores/ui'
 import { useUpdates } from '@/stores/updates'
+import { useSync } from '@/stores/sync'
 
 const vault = useVault()
 const history = useHistory()
@@ -27,6 +28,7 @@ const settings = useSettings()
 const tabs = useTabs()
 const ui = useUi()
 const updates = useUpdates()
+const syncStore = useSync()
 const ready = ref(false)
 
 function onKey(e: KeyboardEvent): void {
@@ -57,7 +59,7 @@ function onKey(e: KeyboardEvent): void {
 }
 
 onMounted(async () => {
-  await Promise.all([vault.load(), settings.load(), history.load(), updates.init()])
+  await Promise.all([vault.load(), settings.load(), history.load(), updates.init(), syncStore.init()])
   ready.value = true
   window.addEventListener('keydown', onKey)
 })

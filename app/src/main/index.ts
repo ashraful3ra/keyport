@@ -8,6 +8,7 @@ import * as sessions from './sessions'
 import * as forwards from './forwards'
 import { readSshConfig } from './sshconfig'
 import * as updater from './updater'
+import * as sync from './sync'
 import type { ConnectOptions, Host, Settings, SshKey, VaultItem } from '@shared/types'
 
 let win: BrowserWindow | null = null
@@ -93,11 +94,32 @@ function registerIpc(): void {
   handle('history:clear', () => vault.clearHistory())
   handle('settings:get', () => vault.getSettings())
   handle('settings:set', (patch: Partial<Settings>) => {
+    // Sync state belongs to the main process.
+    const { sync: _ignored, ...safe } = patch
     const before = vault.getSettings().updates.check
-    const saved = vault.setSettings(patch)
+    const historyBefore = vault.getSettings().syncHistory
+    const saved = vault.setSettings(safe)
+    if (saved.syncHistory && !historyBefore) {
+      // Pull history entries skipped while it was off, and push local ones.
+      vault.setSettings({ sync: { ...saved.sync, cursor: 0 } })
+      void sync.syncNow().catch(() => {})
+    }
     if (saved.updates.check !== before) updater.schedule()
     return saved
   })
+
+  // cloud sync
+  handle('sync:status', () => sync.status())
+  handle('sync:register', (server: string, email: string, password: string) => sync.register(server, email, password))
+  handle('sync:login', (server: string, email: string, password: string) => sync.login(server, email, password))
+  handle('sync:logout', () => sync.logout())
+  handle('sync:now', async () => {
+    await sync.syncNow()
+    return sync.status()
+  })
+  handle('sync:account', () => sync.account())
+  handle('sync:revoke-device', (id: number) => sync.revokeDevice(id))
+  handle('sync:delete-account', (password: string) => sync.deleteAccount(password))
 
   // updates
   handle('update:state', () => updater.state())
@@ -251,6 +273,9 @@ if (!single) {
     }
     registerIpc()
     createWindow()
+    sync.init((channel, payload) => {
+      if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
+    })
     updater.init(
       (channel, payload) => {
         if (win && !win.isDestroyed()) win.webContents.send(channel, payload)

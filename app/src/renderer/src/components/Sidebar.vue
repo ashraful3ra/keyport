@@ -1,14 +1,22 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { ArrowLeftRight, Cloud, History, Info, KeyRound, Lock, LockOpen, Server, Settings, ShieldCheck, SquareCode } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { ArrowLeftRight, Cloud, CloudAlert, CloudCheck, RefreshCw, History, Info, KeyRound, Lock, LockOpen, Server, Settings, ShieldCheck, SquareCode } from 'lucide-vue-next'
 import { useUi, type Section } from '@/stores/ui'
 import { useVault } from '@/stores/vault'
 import { useHistory } from '@/stores/history'
+import { useSync } from '@/stores/sync'
+import { timeAgo } from '@/lib/util'
 import { APP_AUTHOR, APP_CREDIT } from '@shared/meta'
 
 const ui = useUi()
 const vault = useVault()
 const history = useHistory()
+const sync = useSync()
+// Re-render the "synced 3m ago" label every 30 seconds.
+const tick = ref(Date.now())
+const timer = setInterval(() => (tick.value = Date.now()), 30_000)
+onBeforeUnmount(() => clearInterval(timer))
+const syncedAgo = computed(() => (tick.value, sync.status.lastSyncedAt ? timeAgo(sync.status.lastSyncedAt) : 'just now'))
 
 const main = computed(() => [
   { id: 'hosts' as Section, label: 'Hosts', icon: Server, count: vault.hosts.length },
@@ -49,14 +57,26 @@ function go(id: Section): void {
     </div>
 
     <div class="mt-auto space-y-3 p-3">
-      <div class="rounded-xl border border-dashed border-ink-600 bg-ink-850 p-3.5">
+      <button
+        class="w-full rounded-xl border p-3.5 text-left transition-colors"
+        :class="sync.status.signedIn ? 'border-ink-700 bg-ink-850 hover:border-ink-600' : 'border-dashed border-ink-600 bg-ink-850 hover:border-brand-500/50'"
+        @click="go('settings')"
+      >
         <div class="flex items-center gap-2">
-          <Cloud class="size-4 text-brand-400" />
+          <CloudAlert v-if="sync.status.state === 'error'" class="size-4 text-amber-400" />
+          <RefreshCw v-else-if="sync.status.state === 'syncing'" class="size-4 animate-spin text-brand-400" />
+          <CloudCheck v-else-if="sync.status.signedIn" class="size-4 text-emerald-400" />
+          <Cloud v-else class="size-4 text-brand-400" />
           <span class="text-[12px] font-semibold text-ink-100">Cloud Sync</span>
-          <span class="ml-auto rounded-full bg-brand-500/15 px-2 py-px text-[10px] font-semibold text-brand-300">SOON</span>
+          <span v-if="!sync.status.signedIn" class="ml-auto rounded-full bg-brand-500/15 px-2 py-px text-[10px] font-semibold text-brand-300">SET UP</span>
         </div>
-        <p class="mt-1.5 text-[11px] leading-relaxed text-ink-400">End-to-end encrypted sync to your own server is coming.</p>
-      </div>
+        <p class="mt-1.5 truncate text-[11px] leading-relaxed" :class="sync.status.state === 'error' ? 'text-amber-300/90' : 'text-ink-400'" :title="sync.status.error ?? ''">
+          <template v-if="!sync.status.signedIn">End-to-end encrypted sync across your devices.</template>
+          <template v-else-if="sync.status.state === 'syncing'">Syncing…</template>
+          <template v-else-if="sync.status.state === 'error'">{{ sync.status.error }}</template>
+          <template v-else>Synced {{ syncedAgo }}</template>
+        </p>
+      </button>
 
       <nav class="space-y-0.5">
         <button

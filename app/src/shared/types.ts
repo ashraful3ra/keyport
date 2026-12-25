@@ -1,3 +1,5 @@
+import { DEFAULT_SYNC_SERVER } from './meta'
+
 // Data model shared by the main process and the renderer.
 // Every vault item carries sync metadata (revision, dirty, deletedAt) so the
 // end-to-end encrypted cloud sync can be added later without a migration.
@@ -113,10 +115,13 @@ export interface Settings {
     /** Last version a desktop notification was shown for. */
     notified: string | null
   }
+  /** Also sync command history (off by default). */
+  syncHistory: boolean
+  /** Written by the main process only. The renderer can't change it. */
   sync: {
-    /** Footprint for the upcoming cloud sync. Always false for now. */
     enabled: boolean
     serverUrl: string
+    email: string
     lastSyncedAt: number | null
     cursor: number
   }
@@ -135,7 +140,8 @@ export const DEFAULT_SETTINGS: Settings = {
   highlightOutput: true,
   saveHistory: true,
   updates: { check: true, skipped: null, notified: null },
-  sync: { enabled: false, serverUrl: '', lastSyncedAt: null, cursor: 0 }
+  syncHistory: false,
+  sync: { enabled: false, serverUrl: DEFAULT_SYNC_SERVER, email: '', lastSyncedAt: null, cursor: 0 }
 }
 
 export type SessionKind = 'ssh' | 'local' | 'sftp'
@@ -209,3 +215,20 @@ export interface UpdateInfo {
 }
 
 export type UpdateProgress = { phase: 'downloading'; received: number; total: number } | { phase: 'installing' }
+
+export type SyncState = 'off' | 'idle' | 'syncing' | 'error'
+
+export interface SyncStatus {
+  state: SyncState
+  signedIn: boolean
+  email: string
+  serverUrl: string
+  lastSyncedAt: number | null
+  error: string | null
+}
+
+export interface SyncAccountInfo {
+  email: string
+  usage: { items: number; bytes: number; max_items: number; max_bytes: number }
+  devices: { id: number; name: string; platform: string; last_seen_at: string | null; current: boolean }[]
+}

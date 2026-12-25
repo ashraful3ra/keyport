@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ArrowDownCircle, Check, Cloud, Download, LoaderCircle, Lock, LockOpen, Palette, TerminalSquare } from 'lucide-vue-next'
+import { ArrowDownCircle, Check, Download, LoaderCircle, Lock, LockOpen, Palette, TerminalSquare } from 'lucide-vue-next'
 import PageHeader from './PageHeader.vue'
+import SyncSection from './settings/SyncSection.vue'
 import Segmented from '@/components/Segmented.vue'
 import Toggle from '@/components/Toggle.vue'
 import { useSettings } from '@/stores/settings'
@@ -180,21 +181,7 @@ const currentFont = computed(() => fonts.find((f) => s.value.fontFamily.startsWi
           <button class="btn-secondary mt-4" @click="importConfig"><Download class="size-4" /> Import hosts from ~/.ssh/config</button>
         </section>
 
-        <!-- sync footprint -->
-        <section class="card relative overflow-hidden p-6">
-          <div class="absolute -top-16 -right-16 size-48 rounded-full bg-brand-500/10 blur-3xl" />
-          <h2 class="flex items-center gap-2 text-[14px] font-semibold text-ink-100">
-            <Cloud class="size-4 text-brand-400" /> Cloud Sync
-            <span class="rounded-full bg-brand-500/15 px-2 py-px text-[10px] font-semibold text-brand-300">COMING SOON</span>
-          </h2>
-          <p class="mt-2 text-[13px] leading-relaxed text-ink-300">
-            Sync your vault between devices with end-to-end encryption. Your master password never leaves this computer, and you can run the sync server yourself.
-          </p>
-          <div class="mt-4 grid grid-cols-[1fr_auto] gap-2 opacity-50">
-            <input class="input" disabled placeholder="https://sync.keyport.app" />
-            <button class="btn-secondary" disabled>Sign in</button>
-          </div>
-        </section>
+        <SyncSection />
       </div>
     </div>
   </div>

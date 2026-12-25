@@ -5,6 +5,8 @@ import type {
   Settings,
   SftpEntry,
   UpdateInfo,
+  SyncStatus,
+  SyncAccountInfo,
   VaultItem
 } from '@shared/types'
 
@@ -61,6 +63,16 @@ export const api = {
     start: (id: string) => k().invoke<void>('forward:start', id),
     stop: (id: string) => k().invoke<void>('forward:stop', id),
     states: () => k().invoke<ForwardState[]>('forward:states')
+  },
+  sync: {
+    status: () => k().invoke<SyncStatus>('sync:status'),
+    register: (server: string, email: string, password: string) => k().invoke<SyncStatus>('sync:register', server, email, password),
+    login: (server: string, email: string, password: string) => k().invoke<SyncStatus>('sync:login', server, email, password),
+    logout: () => k().invoke<SyncStatus>('sync:logout'),
+    now: () => k().invoke<SyncStatus>('sync:now'),
+    account: () => k().invoke<SyncAccountInfo | null>('sync:account'),
+    revokeDevice: (id: number) => k().invoke<void>('sync:revoke-device', id),
+    deleteAccount: (password: string) => k().invoke<SyncStatus>('sync:delete-account', password)
   },
   update: {
     state: () => k().invoke<UpdateInfo | null>('update:state'),

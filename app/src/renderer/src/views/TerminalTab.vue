@@ -4,7 +4,8 @@ import { Terminal, type IMarker } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { SearchAddon } from '@xterm/addon-search'
-import { ChevronDown, ChevronUp, FolderOpen, History, Pencil, RotateCw, Search, SquareCode, TriangleAlert, X } from 'lucide-vue-next'
+import { ChevronDown, ChevronUp, FolderOpen, History, PanelRight, Pencil, RotateCw, Search, SquareCode, TriangleAlert, X } from 'lucide-vue-next'
+import TerminalPanel, { type PanelView } from '@/components/TerminalPanel.vue'
 import HostAvatar from '@/components/HostAvatar.vue'
 import Menu, { type MenuItem } from '@/components/Menu.vue'
 import { api } from '@/lib/api'
@@ -94,22 +95,32 @@ function insertCommand(cmd: string): void {
   term.focus()
 }
 
-const historyItems = computed<(MenuItem | 'divider')[]>(() => {
-  const list = history.forHost(props.tab.hostId, 15)
-  if (!list.length) return [{ label: s.value.saveHistory ? 'No commands yet' : 'History is turned off in Settings', disabled: true, action: () => {} }]
-  return [
-    ...list.map((h) => ({ label: h.command.length > 60 ? h.command.slice(0, 57) + '…' : h.command, disabled: !isLive.value, action: () => insertCommand(h.command) })),
-    'divider' as const,
-    {
-      label: 'Show all history…',
-      icon: History,
-      action: () => {
-        tabs.activeId = 'vault'
-        ui.section = 'history'
-      }
-    }
-  ]
+function runCommand(cmd: string): void {
+  if (!isLive.value) return
+  api.session.write(props.tab.sessionId, cmd.replace(/\r?\n/g, '\r') + '\r')
+  term.focus()
+}
+
+// ---------- side panel (history, snippets, themes) ----------
+// Open/closed and the chosen view are remembered for every terminal.
+const PANEL_KEY = 'keyport.terminalPanel'
+const panelState = ref<{ open: boolean; view: PanelView }>((() => {
+  try {
+    return { open: false, view: 'history', ...JSON.parse(localStorage.getItem(PANEL_KEY) || '{}') }
+  } catch {
+    return { open: false, view: 'history' as PanelView }
+  }
+})())
+watch(panelState, (v) => localStorage.setItem(PANEL_KEY, JSON.stringify(v)), { deep: true })
+window.addEventListener('storage', (e) => {
+  if (e.key === PANEL_KEY && e.newValue) panelState.value = JSON.parse(e.newValue)
 })
+function togglePanel(view?: PanelView): void {
+  const p = panelState.value
+  if (view && (!p.open || p.view !== view)) panelState.value = { open: true, view }
+  else panelState.value = { ...p, open: !p.open }
+}
+
 const offs: (() => void)[] = []
 
 const theme = computed(() => themeById(settingsStore.settings.terminalTheme).theme)
@@ -306,28 +317,6 @@ function onContextMenu(e: MouseEvent): void {
   } else void paste()
 }
 
-const snippetItems = computed<(MenuItem | 'divider')[]>(() => {
-  const list: (MenuItem | 'divider')[] = vault.snippets.map((sn) => ({
-    label: sn.label,
-    icon: SquareCode,
-    disabled: !isLive.value,
-    action: () => {
-      api.session.write(props.tab.sessionId, sn.script.replace(/\r?\n/g, '\r') + '\r')
-      term.focus()
-    }
-  }))
-  if (list.length) list.push('divider')
-  list.push({
-    label: 'New snippet…',
-    action: () => {
-      tabs.activeId = 'vault'
-      ui.section = 'snippets'
-      ui.open({ kind: 'snippet' })
-    }
-  })
-  return list
-})
-
 function editHost(): void {
   tabs.activeId = 'vault'
   ui.section = 'hosts'
@@ -364,24 +353,18 @@ function editHost(): void {
       </div>
       <button v-else class="icon-btn size-7" title="Find (Ctrl+Shift+F)" @click="openSearch"><Search class="size-4" /></button>
 
-      <Menu :items="historyItems">
-        <template #default="{ show }">
-          <button class="btn-ghost h-7 px-2 text-[12px]" title="Recent commands on this host" @click="show"><History class="size-4" /> History</button>
-        </template>
-      </Menu>
-      <Menu :items="snippetItems">
-        <template #default="{ show }">
-          <button class="btn-ghost h-7 px-2 text-[12px]" title="Run a snippet" @click="show"><SquareCode class="size-4" /> Snippets</button>
-        </template>
-      </Menu>
+      <button class="btn-ghost h-7 px-2 text-[12px]" :class="{ 'bg-brand-500/15 text-brand-300': panelState.open && panelState.view === 'history' }" title="Command history on this host" @click="togglePanel('history')"><History class="size-4" /> History</button>
+      <button class="btn-ghost h-7 px-2 text-[12px]" :class="{ 'bg-brand-500/15 text-brand-300': panelState.open && panelState.view === 'snippets' }" title="Snippets" @click="togglePanel('snippets')"><SquareCode class="size-4" /> Snippets</button>
       <button v-if="tab.kind === 'ssh' && tab.hostId" class="btn-ghost h-7 px-2 text-[12px]" title="Open SFTP for this host" @click="tabs.openHost(tab.hostId, 'sftp')">
         <FolderOpen class="size-4" /> SFTP
       </button>
       <button v-if="tab.kind !== 'local'" class="icon-btn size-7" title="Reconnect" @click="tabs.reconnect(tab.id)"><RotateCw class="size-3.5" /></button>
+      <button class="icon-btn size-7" :class="{ 'text-brand-300': panelState.open }" title="Side panel" @click="togglePanel()"><PanelRight class="size-4" /></button>
     </div>
 
+    <div class="flex min-h-0 flex-1">
     <!-- terminal -->
-    <div class="relative min-h-0 flex-1">
+    <div class="relative min-w-0 flex-1">
       <div class="absolute inset-0 pt-2.5 pb-1 pl-3.5">
         <div ref="el" class="h-full w-full" @contextmenu="onContextMenu" />
       </div>
@@ -414,6 +397,16 @@ function editHost(): void {
           </div>
         </div>
       </div>
+    </div>
+    <TerminalPanel
+      v-if="panelState.open"
+      v-model:view="panelState.view"
+      :host-id="tab.hostId"
+      :live="isLive"
+      @close="panelState.open = false"
+      @insert="insertCommand"
+      @run="runCommand"
+    />
     </div>
   </div>
 </template>

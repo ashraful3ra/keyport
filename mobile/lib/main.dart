@@ -12,6 +12,7 @@ import 'ui/prompts.dart';
 import 'ui/settings.dart';
 import 'ui/snippets.dart';
 import 'ui/terminals.dart';
+import 'ui/update_dialog.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,6 +63,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    Future.delayed(const Duration(seconds: 4), () {
+      if (mounted) checkForUpdateQuietly(context);
+    });
   }
 
   @override

@@ -7,6 +7,7 @@ import '../data/sync.dart';
 import '../data/vault.dart';
 import '../theme.dart';
 import 'hosts.dart' show timeAgo;
+import 'update_dialog.dart';
 import 'widgets.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -597,6 +598,14 @@ class _About extends StatelessWidget {
             ),
           ],
         ),
+      ),
+      Row2(
+        icon: Icons.system_update_rounded,
+        color: Brand.c400,
+        title: 'Check for updates',
+        subtitle: 'New versions come from GitHub releases',
+        trailing: const Icon(Icons.chevron_right_rounded, color: Tone.c400),
+        onTap: () => checkForUpdateNow(context),
       ),
       Row2(
         icon: Icons.favorite_rounded,

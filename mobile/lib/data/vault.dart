@@ -56,6 +56,7 @@ class AppSettings {
   String serverUrl = defaultSyncServer;
   int cursor = 0;
   int? lastSyncedAt;
+  String? skippedVersion;
 
   Map<String, dynamic> toJson() => {
     'fontSize': fontSize,
@@ -65,6 +66,7 @@ class AppSettings {
     'serverUrl': serverUrl,
     'cursor': cursor,
     'lastSyncedAt': lastSyncedAt,
+    'skippedVersion': skippedVersion,
   };
 
   void load(dynamic j) {
@@ -76,6 +78,7 @@ class AppSettings {
     serverUrl = j['serverUrl'] as String? ?? serverUrl;
     cursor = (j['cursor'] as num?)?.toInt() ?? 0;
     lastSyncedAt = (j['lastSyncedAt'] as num?)?.toInt();
+    skippedVersion = j['skippedVersion'] as String?;
   }
 }
 

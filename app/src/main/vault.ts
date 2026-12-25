@@ -70,6 +70,7 @@ class Vault {
       settings: {
         ...structuredClone(DEFAULT_SETTINGS),
         ...parsed.settings,
+        updates: { ...DEFAULT_SETTINGS.updates, ...parsed.settings?.updates },
         sync: { ...DEFAULT_SETTINGS.sync, ...parsed.settings?.sync }
       }
     }

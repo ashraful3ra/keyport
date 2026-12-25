@@ -105,6 +105,14 @@ export interface Settings {
   highlightOutput: boolean
   /** Save commands typed in terminals. */
   saveHistory: boolean
+  updates: {
+    /** Look for a new release on GitHub at startup and every 6 hours. */
+    check: boolean
+    /** A version the user chose to skip. */
+    skipped: string | null
+    /** Last version a desktop notification was shown for. */
+    notified: string | null
+  }
   sync: {
     /** Footprint for the upcoming cloud sync. Always false for now. */
     enabled: boolean
@@ -126,6 +134,7 @@ export const DEFAULT_SETTINGS: Settings = {
   confirmCloseTab: true,
   highlightOutput: true,
   saveHistory: true,
+  updates: { check: true, skipped: null, notified: null },
   sync: { enabled: false, serverUrl: '', lastSyncedAt: null, cursor: 0 }
 }
 
@@ -185,3 +194,18 @@ export interface ConnectOptions {
   /** For quick connect without a saved host. */
   adhoc?: { address: string; port: number; username: string }
 }
+
+export type InstallKind = 'appimage' | 'deb' | 'rpm' | 'tar' | 'dev'
+
+export interface UpdateInfo {
+  version: string
+  current: string
+  name: string
+  notes: string
+  url: string
+  publishedAt: string
+  kind: InstallKind
+  asset: { name: string; url: string; size: number; sha256: string | null } | null
+}
+
+export type UpdateProgress = { phase: 'downloading'; received: number; total: number } | { phase: 'installing' }

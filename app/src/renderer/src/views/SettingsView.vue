@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Check, Cloud, Download, Lock, LockOpen, Palette, TerminalSquare } from 'lucide-vue-next'
+import { ArrowDownCircle, Check, Cloud, Download, LoaderCircle, Lock, LockOpen, Palette, TerminalSquare } from 'lucide-vue-next'
 import PageHeader from './PageHeader.vue'
 import Segmented from '@/components/Segmented.vue'
 import Toggle from '@/components/Toggle.vue'
 import { useSettings } from '@/stores/settings'
 import { useVault } from '@/stores/vault'
 import { useUi } from '@/stores/ui'
+import { useUpdates } from '@/stores/updates'
 import { api } from '@/lib/api'
 import { TERMINAL_THEMES } from '@/lib/themes'
 import type { CursorStyle, Settings } from '@shared/types'
@@ -16,9 +17,22 @@ const vault = useVault()
 const ui = useUi()
 const s = computed(() => store.settings)
 const vaultPath = ref('')
+const version = ref('')
+const updates = useUpdates()
+
+async function checkNow(): Promise<void> {
+  try {
+    const found = await updates.check()
+    if (found) updates.open = true
+    else ui.toast('success', 'KeyPort is up to date', `Version ${version.value} is the latest release.`)
+  } catch (err) {
+    ui.toast('error', 'Update check failed', (err as Error).message)
+  }
+}
 
 onMounted(async () => {
   vaultPath.value = (await api.vault.info()).path
+  version.value = await api.appVersion()
 })
 
 function set<K extends keyof Settings>(key: K, value: Settings[K]): void {
@@ -124,6 +138,32 @@ const currentFont = computed(() => fonts.find((f) => s.value.fontFamily.startsWi
             <select class="input w-52" :value="s.scrollback" @change="set('scrollback', Number(($event.target as HTMLSelectElement).value))">
               <option v-for="n in [1000, 5000, 10000, 50000, 100000]" :key="n" :value="n">{{ n.toLocaleString() }} lines</option>
             </select>
+          </div>
+        </section>
+
+        <!-- updates -->
+        <section class="card divide-y divide-ink-700 p-0">
+          <h2 class="flex items-center gap-2 px-6 py-4 text-[14px] font-semibold text-ink-100"><ArrowDownCircle class="size-4 text-brand-400" /> Updates</h2>
+          <div class="flex items-center justify-between gap-6 px-6 py-4">
+            <div>
+              <p class="font-medium text-ink-100">Check for updates automatically</p>
+              <p class="text-xs text-ink-400">Asks GitHub for the latest release at startup and every 6 hours, and shows a notification when there is one. Nothing about you or your hosts is sent.</p>
+            </div>
+            <Toggle :model-value="s.updates.check" @update:model-value="(v) => set('updates', { ...s.updates, check: v })" />
+          </div>
+          <div class="flex items-center justify-between gap-6 px-6 py-4">
+            <div>
+              <p class="font-medium text-ink-100">KeyPort {{ version }}</p>
+              <p class="text-xs text-ink-400">
+                <template v-if="updates.info">Version {{ updates.info.version }} is available.</template>
+                <template v-else-if="updates.lastChecked">You have the latest version.</template>
+                <template v-else>Check now to see if a newer release is out.</template>
+              </p>
+            </div>
+            <button v-if="updates.info" class="btn-primary" @click="updates.open = true"><ArrowDownCircle class="size-4" /> See update</button>
+            <button v-else class="btn-secondary" :disabled="updates.phase === 'checking'" @click="checkNow">
+              <LoaderCircle v-if="updates.phase === 'checking'" class="size-4 animate-spin" /> Check now
+            </button>
           </div>
         </section>
 

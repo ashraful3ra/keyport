@@ -7,6 +7,7 @@ import { answerHostKey, generateKey, inspectKey, setEmitter } from './ssh'
 import * as sessions from './sessions'
 import * as forwards from './forwards'
 import { readSshConfig } from './sshconfig'
+import * as updater from './updater'
 import type { ConnectOptions, Host, Settings, SshKey, VaultItem } from '@shared/types'
 
 let win: BrowserWindow | null = null
@@ -91,7 +92,22 @@ function registerIpc(): void {
   handle('history:remove', (ids: string[]) => vault.removeHistory(ids))
   handle('history:clear', () => vault.clearHistory())
   handle('settings:get', () => vault.getSettings())
-  handle('settings:set', (patch: Partial<Settings>) => vault.setSettings(patch))
+  handle('settings:set', (patch: Partial<Settings>) => {
+    const before = vault.getSettings().updates.check
+    const saved = vault.setSettings(patch)
+    if (saved.updates.check !== before) updater.schedule()
+    return saved
+  })
+
+  // updates
+  handle('update:state', () => updater.state())
+  handle('update:check', () => updater.check(true))
+  handle('update:install', () => updater.install())
+  handle('update:restart', () => {
+    sessions.closeAll()
+    forwards.stopAll()
+    updater.restart()
+  })
 
   // terminal sessions
   handle('ssh:connect', (opts: ConnectOptions) => {
@@ -235,6 +251,18 @@ if (!single) {
     }
     registerIpc()
     createWindow()
+    updater.init(
+      (channel, payload) => {
+        if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
+      },
+      () => {
+        if (!win) return
+        if (win.isMinimized()) win.restore()
+        win.show()
+        win.focus()
+        win.webContents.send('update:open', null)
+      }
+    )
   })
 
   app.on('window-all-closed', () => app.quit())

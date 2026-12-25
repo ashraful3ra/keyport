@@ -4,6 +4,7 @@ import type {
   ForwardState,
   Settings,
   SftpEntry,
+  UpdateInfo,
   VaultItem
 } from '@shared/types'
 
@@ -60,6 +61,12 @@ export const api = {
     start: (id: string) => k().invoke<void>('forward:start', id),
     stop: (id: string) => k().invoke<void>('forward:stop', id),
     states: () => k().invoke<ForwardState[]>('forward:states')
+  },
+  update: {
+    state: () => k().invoke<UpdateInfo | null>('update:state'),
+    check: () => k().invoke<UpdateInfo | null>('update:check'),
+    install: () => k().invoke<boolean>('update:install'),
+    restart: () => k().invoke<void>('update:restart')
   },
   importSshConfig: () => k().invoke<number>('import:ssh-config'),
   appVersion: () => k().invoke<string>('app:version'),

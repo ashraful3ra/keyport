@@ -16,7 +16,10 @@ const EVENTS = new Set([
   'sftp:progress',
   'forward:state',
   'vault:changed',
-  'win:maximized'
+  'win:maximized',
+  'update:available',
+  'update:progress',
+  'update:open'
 ])
 
 const api = {

@@ -16,7 +16,9 @@ Include the KeyPort version, your distribution and steps to reproduce. You'll ge
 - **Command history** is read from the screen, not from keystrokes, so passwords typed at a prompt (which aren't echoed) are never saved.
 - **Renderer isolation**: the UI runs with `contextIsolation`, `sandbox` and no Node.js access. It can only call a small, fixed set of IPC functions.
 - **Links** open in your browser, never inside the app.
-- **No telemetry**: KeyPort doesn't phone home.
+- **No telemetry**: KeyPort sends nothing about you, your hosts or how you use it.
+- **Update checks**: the only request KeyPort makes on its own is to the GitHub releases API (`api.github.com/repos/ashraful3ra/keyport/releases/latest`), at startup and every 6 hours. It carries only a `KeyPort/<version>` user agent. You can turn it off in **Settings → Updates**.
+- **Updates** are downloaded from the GitHub release and checked against the SHA256 digest GitHub publishes for each file. A file that doesn't match is deleted, not installed. `.deb` and `.rpm` updates install only after you enter your password in the system prompt.
 
 ## AppImage and the Chromium sandbox
 

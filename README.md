@@ -83,6 +83,12 @@ Most good-looking SSH clients are closed source, want an account and keep your s
 - **Known hosts** manager
 - Sandboxed, context-isolated UI with no Node.js access
 
+### 🔔 Updates
+- Checks GitHub for a new release at startup and every 6 hours, and shows a **desktop notification** plus an **Update** button in the title bar
+- **One-click update** in the same format you installed: the AppImage replaces itself, `.deb` and `.rpm` install through your system's password prompt (`pkexec`)
+- Every download is checked against the SHA256 that GitHub publishes for the release before it is installed
+- Shows the release notes, and lets you skip a version or turn checks off in **Settings → Updates**
+
 More in [SECURITY.md](SECURITY.md).
 
 ## Screenshots
@@ -111,6 +117,8 @@ Download the file for your system from the [**latest release**](https://github.c
 - `.deb` and `.rpm` are recommended: they add KeyPort to your app menu and keep Chromium's full sandbox (they install an AppArmor profile for Ubuntu 24.04+).
 - The AppImage needs FUSE 2. On Ubuntu 22.04+: `sudo apt install libfuse2t64` (or `libfuse2` on older releases). On distros that block unprivileged user namespaces, the AppImage starts with `--no-sandbox`.
 - To keep the vault encrypted you need a keyring service. GNOME and KDE already have one. On minimal systems, install `gnome-keyring`.
+
+**Updating**: from 0.1.2 on, KeyPort tells you when a new version is out and updates itself in one click. Versions 0.1.0 and 0.1.1 don't have the updater, so install 0.1.2 or later once by hand.
 
 **Supported**: Ubuntu 20.04+, Debian 11+, Linux Mint 20+, Fedora 38+, AlmaLinux / Rocky / RHEL 8 and 9 (glibc 2.28 or newer), x86_64, X11 or Wayland. On openSUSE, Arch and other distros, use the AppImage or the tar.gz.
 
@@ -166,7 +174,7 @@ Pushing a `v*` tag builds every package on GitHub Actions and attaches them to t
 
 ```
 app/
-  src/main/          Electron main process: vault, SSH, SFTP, tunnels, PTY, ~/.ssh/config import
+  src/main/          Electron main process: vault, SSH, SFTP, tunnels, PTY, ~/.ssh/config import, updater
   src/preload/       safe bridge between the UI and the main process
   src/renderer/      Vue UI: stores, views, components, terminal highlighter
   src/shared/        types and app metadata used by both sides
@@ -188,6 +196,7 @@ docs/                sync design, screenshots
 - [x] Colorful output highlighting and terminal themes
 - [x] Host key verification and an encrypted vault
 - [x] Linux packages: AppImage, deb, rpm, tar.gz
+- [x] Update notifications and one-click updates
 - [ ] **End-to-end encrypted cloud sync** with a self-hostable server ([design](docs/SYNC.md))
 - [ ] Split panes
 - [ ] Jump hosts (ProxyJump)

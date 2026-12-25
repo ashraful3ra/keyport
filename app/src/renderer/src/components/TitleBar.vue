@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { FolderOpen, LayoutGrid, LoaderCircle, Minus, Plus, Square, Copy, TerminalSquare, X } from 'lucide-vue-next'
+import { ArrowDownCircle, FolderOpen, LayoutGrid, LoaderCircle, Minus, Plus, Square, Copy, TerminalSquare, X } from 'lucide-vue-next'
 import Logo from './Logo.vue'
 import { api } from '@/lib/api'
 import { useTabs } from '@/stores/tabs'
+import { useUpdates } from '@/stores/updates'
 
 const tabs = useTabs()
+const updates = useUpdates()
 const maximized = ref(false)
 
 onMounted(async () => {
@@ -76,6 +78,16 @@ function onMiddle(e: MouseEvent, id: string): void {
 
     <!-- Empty title bar space: drag to move, double-click to maximize -->
     <div class="drag h-full min-w-20 flex-1" @dblclick="win().toggleMaximize()" />
+
+    <button
+      v-if="updates.badge"
+      class="no-drag mr-1 flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-brand-500/40 bg-brand-500/15 pr-3 pl-2 text-[12px] font-medium text-brand-200 transition hover:bg-brand-500/25"
+      :title="`KeyPort ${updates.info?.version} is available`"
+      @click="updates.open = true"
+    >
+      <ArrowDownCircle class="size-4 text-brand-300" /> Update
+      <span class="relative flex size-1.5"><span class="absolute inset-0 animate-ping rounded-full bg-brand-300" /><span class="size-1.5 rounded-full bg-brand-300" /></span>
+    </button>
 
     <div class="no-drag flex h-full items-center">
       <button class="flex h-full w-11 items-center justify-center text-ink-300 transition-colors hover:bg-ink-800 hover:text-ink-100" title="Minimize" @click="win().minimize()">

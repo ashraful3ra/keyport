@@ -4,6 +4,7 @@ import TitleBar from '@/components/TitleBar.vue'
 import AppDialog from '@/components/AppDialog.vue'
 import HostKeyDialog from '@/components/HostKeyDialog.vue'
 import Toasts from '@/components/Toasts.vue'
+import UpdateDialog from '@/components/UpdateDialog.vue'
 import Logo from '@/components/Logo.vue'
 import VaultView from '@/views/VaultView.vue'
 import TerminalTab from '@/views/TerminalTab.vue'
@@ -18,12 +19,14 @@ import { useHistory } from '@/stores/history'
 import { useSettings } from '@/stores/settings'
 import { useTabs } from '@/stores/tabs'
 import { useUi } from '@/stores/ui'
+import { useUpdates } from '@/stores/updates'
 
 const vault = useVault()
 const history = useHistory()
 const settings = useSettings()
 const tabs = useTabs()
 const ui = useUi()
+const updates = useUpdates()
 const ready = ref(false)
 
 function onKey(e: KeyboardEvent): void {
@@ -54,7 +57,7 @@ function onKey(e: KeyboardEvent): void {
 }
 
 onMounted(async () => {
-  await Promise.all([vault.load(), settings.load(), history.load()])
+  await Promise.all([vault.load(), settings.load(), history.load(), updates.init()])
   ready.value = true
   window.addEventListener('keydown', onKey)
 })
@@ -88,6 +91,7 @@ const closeDrawer = () => (ui.drawer = null)
     </div>
     <AppDialog />
     <HostKeyDialog />
+    <UpdateDialog />
     <Toasts />
   </div>
 </template>

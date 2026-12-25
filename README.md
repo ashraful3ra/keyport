@@ -9,9 +9,9 @@ Save your servers, connect in one click, move files over SFTP, run tunnels, reus
 
 [![Release](https://img.shields.io/github/v/release/ashraful3ra/keyport?color=17c8ae)](https://github.com/ashraful3ra/keyport/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-17c8ae)](LICENSE)
-![Platform](https://img.shields.io/badge/platform-Linux-17c8ae)
+![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20Android-17c8ae)
 
-[**Download**](https://github.com/ashraful3ra/keyport/releases/latest) · [Features](#features) · [Install](#install) · [Build from source](#build-from-source) · [Roadmap](#roadmap)
+[**Download**](https://github.com/ashraful3ra/keyport/releases/latest) · [Features](#features) · [Android](#-android-app) · [Install](#install) · [Build from source](#build-from-source) · [Roadmap](#roadmap)
 
 <img src="docs/screenshots/hosts.png" alt="KeyPort hosts screen" width="900" />
 
@@ -27,18 +27,19 @@ Most good-looking SSH clients are closed source, want an account and keep your s
 - **No account, no telemetry**: it works fully offline.
 - **Your data stays yours**: the vault is encrypted with your system keyring.
 - **End-to-end encrypted cloud sync**: your vault on every device, readable only by you ([how it works](docs/SYNC.md)).
-- **Works on every major distro**: one build runs on Ubuntu, Debian, Fedora, AlmaLinux, Rocky and RHEL.
+- **Works on every major distro**: one build runs on Ubuntu, Debian, Fedora, AlmaLinux, Rocky and RHEL. Windows and Android too.
 
 ## Features
 
 ### 🖥️ Hosts and groups
 - Save hosts with a label, address, port, user, tags and a color
+- **OS logos**: KeyPort reads `/etc/os-release` when you connect and shows Ubuntu, Debian, AlmaLinux, Rocky, Fedora, Arch, Raspberry Pi OS and many more on the host card
+- **One click connects**; the ⋮ menu has SSH, SFTP, edit, duplicate, move to group and delete
 - Organize hosts in colored **groups**
 - **Recent** hosts row for quick access
 - Search everything with <kbd>Ctrl</kbd>+<kbd>K</kbd>
 - **Quick connect**: type `user@host:port` (or `ssh user@host -p 2222`) and press Enter
 - **Import from `~/.ssh/config`**, including identity files
-- Duplicate, edit and delete from the right-click menu
 
 ### 💻 Terminal
 - SSH and **local terminal** tabs (your login shell through a real PTY)
@@ -47,9 +48,17 @@ Most good-looking SSH clients are closed source, want an account and keep your s
 - 4 terminal themes, bundled JetBrains Mono font, adjustable size, line height and cursor
 - Find in terminal (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>), clickable links (<kbd>Ctrl</kbd>+click)
 - Copy / paste with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> / <kbd>V</kbd>, optional copy-on-select, right-click to copy or paste
+- **Side panel** next to the terminal with this host's history, your snippets and the themes: click to paste, ▶ to run
+- **Auto reconnect**: when a connection drops, KeyPort tries again with a countdown (up to 6 times), or retry right away
 - Startup snippet per host, keep-alive, one-click reconnect (or press Enter when a session ends)
 
-<img src="docs/screenshots/terminal.png" alt="Terminal with colorful output" width="900" />
+<img src="docs/screenshots/terminal.png" alt="Terminal with the history side panel" width="900" />
+
+### 🪟 Split panes
+- Split a tab **right** or **down**, up to 4 terminals side by side, each in its own card
+- Maximize one pane and restore it, close panes one by one
+
+<img src="docs/screenshots/split-panes.png" alt="Two terminals side by side" width="900" />
 
 ### 📂 SFTP
 - Browse remote files with breadcrumbs or type a path
@@ -97,6 +106,18 @@ Most good-looking SSH clients are closed source, want an account and keep your s
 - Shows the release notes, and lets you skip a version or turn checks off in **Settings → Updates**
 
 More in [SECURITY.md](SECURITY.md).
+
+### 📱 Android app
+- Sign in with the same sync account and your hosts, keys and snippets are on your phone, end-to-end encrypted
+- SSH terminal with a key row (Esc, Tab, Ctrl, Alt, arrows), a History and Snippets sheet, copy and paste, and text size
+- Tap a host to connect, OS logos, groups, recent hosts, and pull down to sync
+- Generate Ed25519 keys or paste your own, and copy the public key in one tap
+- Auto reconnect with a countdown, and updates from GitHub in a popup
+- SFTP and port forwarding are not in the Android app yet
+
+| Hosts | Terminal | Keychain | Settings |
+|---|---|---|---|
+| <img src="docs/screenshots/android-hosts.png" alt="Android hosts" width="200" /> | <img src="docs/screenshots/android-terminal.png" alt="Android terminal" width="200" /> | <img src="docs/screenshots/android-keychain.png" alt="Android keychain" width="200" /> | <img src="docs/screenshots/android-settings.png" alt="Android settings" width="200" /> |
 
 ## Screenshots
 

@@ -4,7 +4,7 @@
 
 # KeyPort
 
-**A free and open source SSH client for Linux and Windows.**<br/>
+**A free and open source SSH client for Linux, Windows and Android.**<br/>
 Save your servers, connect in one click, move files over SFTP, run tunnels, reuse snippets and find any command you ran before.
 
 [![Release](https://img.shields.io/github/v/release/ashraful3ra/keyport?color=17c8ae)](https://github.com/ashraful3ra/keyport/releases/latest)
@@ -120,11 +120,13 @@ Download the file for your system from the [**latest release**](https://github.c
 | Any distro (portable) | `keyport-x.y.z.tar.gz` | extract and run `./keyport` |
 | **Windows 10/11** (installer) | `KeyPort-Setup-x.y.z.exe` | run it; installs for your user, no admin needed |
 | **Windows 10/11** (portable) | `KeyPort-x.y.z-portable.exe` | run it from anywhere, nothing is installed |
+| **Android 7+** | `KeyPort-x.y.z-android.apk` | open it on the phone and allow installing apps from your browser or files app |
 
 **Notes**
 
 - `.deb` and `.rpm` are recommended: they add KeyPort to your app menu and keep Chromium's full sandbox (they install an AppArmor profile for Ubuntu 24.04+).
 - The AppImage needs FUSE 2. On Ubuntu 22.04+: `sudo apt install libfuse2t64` (or `libfuse2` on older releases). On distros that block unprivileged user namespaces, the AppImage starts with `--no-sandbox`.
+- **Android**: the app syncs with the same account as the desktop, end to end encrypted. It checks GitHub for new versions and installs them from a popup. Android builds are in their own releases (tagged `android-v…`), so look past the latest desktop release if you don't see the APK. SFTP and port forwarding aren't in the Android app yet.
 - **Windows**: the `.exe` files aren't code-signed yet, so SmartScreen may say "Windows protected your PC". Click **More info → Run anyway**. On Windows the vault is encrypted with Windows Data Protection (DPAPI), the local terminal opens PowerShell, and agent auth uses the Windows OpenSSH agent.
 - To keep the vault encrypted on Linux you need a keyring service. GNOME and KDE already have one. On minimal systems, install `gnome-keyring`.
 
@@ -211,7 +213,8 @@ docs/                sync protocol, screenshots
 - [ ] Split panes
 - [ ] Jump hosts (ProxyJump)
 - [x] Windows build (installer and portable)
-- [ ] Android app (Kotlin + Jetpack Compose) that syncs with the same vault
+- [x] Android app (Flutter) that syncs with the same vault
+- [ ] SFTP and port forwarding on Android
 - [ ] macOS build
 
 ## Contributing

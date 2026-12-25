@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/AppSelect.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ArrowDownCircle, Check, Download, LoaderCircle, Lock, LockOpen, Palette, TerminalSquare } from 'lucide-vue-next'
 import PageHeader from './PageHeader.vue'
@@ -91,9 +92,7 @@ const currentFont = computed(() => fonts.find((f) => s.value.fontFamily.startsWi
           <h2 class="flex items-center gap-2 px-6 py-4 text-[14px] font-semibold text-ink-100"><TerminalSquare class="size-4 text-brand-400" /> Terminal</h2>
           <div class="flex items-center justify-between gap-6 px-6 py-4">
             <div><p class="font-medium text-ink-100">Font</p><p class="text-xs text-ink-400">JetBrains Mono is bundled, so it looks the same on every distro</p></div>
-            <select class="input w-52" :value="currentFont" @change="set('fontFamily', ($event.target as HTMLSelectElement).value)">
-              <option v-for="f in fonts" :key="f.label" :value="f.value">{{ f.label }}</option>
-            </select>
+            <div class="w-52"><AppSelect :model-value="currentFont" :options="fonts.map((f) => ({ value: f.value, label: f.label }))" @update:model-value="(v) => set('fontFamily', v)" /></div>
           </div>
           <div class="flex items-center justify-between gap-6 px-6 py-4">
             <div><p class="font-medium text-ink-100">Font size</p><p class="text-xs text-ink-400">{{ s.fontSize }} px</p></div>
@@ -137,9 +136,7 @@ const currentFont = computed(() => fonts.find((f) => s.value.fontFamily.startsWi
           </div>
           <div class="flex items-center justify-between gap-6 px-6 py-4">
             <div><p class="font-medium text-ink-100">Scrollback</p><p class="text-xs text-ink-400">Lines kept in each terminal</p></div>
-            <select class="input w-52" :value="s.scrollback" @change="set('scrollback', Number(($event.target as HTMLSelectElement).value))">
-              <option v-for="n in [1000, 5000, 10000, 50000, 100000]" :key="n" :value="n">{{ n.toLocaleString() }} lines</option>
-            </select>
+            <div class="w-52"><AppSelect :model-value="s.scrollback" :options="[1000, 5000, 10000, 50000, 100000].map((n) => ({ value: n, label: `${n.toLocaleString()} lines` }))" @update:model-value="(v) => set('scrollback', v)" /></div>
           </div>
         </section>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/AppSelect.vue'
 import { computed, reactive, ref } from 'vue'
 import { Check, Eye, EyeOff, Play, Plus, Trash2, X } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
@@ -139,10 +140,7 @@ function newKey(): void {
       <Segmented v-model="form.auth" :options="authOptions" />
       <div v-if="form.auth === 'key'">
         <div class="flex gap-2">
-          <select v-model="form.keyId" class="input">
-            <option :value="null" disabled>Choose a key…</option>
-            <option v-for="k in vault.keys" :key="k.id" :value="k.id">{{ k.label }} · {{ k.keyType }}</option>
-          </select>
+          <div class="min-w-0 flex-1"><AppSelect v-model="form.keyId" placeholder="Choose a key…" :options="vault.keys.map((k) => ({ value: k.id, label: k.label, hint: k.keyType.toUpperCase() }))" /></div>
           <button class="btn-secondary shrink-0" title="New key" @click="newKey"><Plus class="size-4" /></button>
         </div>
         <p v-if="errors.keyId" class="mt-1 text-xs text-rose-400">{{ errors.keyId }}</p>
@@ -165,10 +163,7 @@ function newKey(): void {
     <section class="space-y-4 border-t border-ink-700 pt-5">
       <div>
         <label class="label">Group</label>
-        <select v-model="form.groupId" class="input">
-          <option :value="null">No group</option>
-          <option v-for="g in vault.groups" :key="g.id" :value="g.id">{{ g.name }}</option>
-        </select>
+        <AppSelect v-model="form.groupId" :options="[{ value: null, label: 'No group' }, ...vault.groups.map((g) => ({ value: g.id, label: g.name }))]" />
       </div>
       <div>
         <label class="label">Tags</label>
@@ -213,10 +208,7 @@ function newKey(): void {
     <section class="space-y-4 border-t border-ink-700 pt-5">
       <div>
         <label class="label">Startup snippet</label>
-        <select v-model="form.startupSnippetId" class="input">
-          <option :value="null">None</option>
-          <option v-for="s in vault.snippets" :key="s.id" :value="s.id">{{ s.label }}</option>
-        </select>
+        <AppSelect v-model="form.startupSnippetId" :options="[{ value: null, label: 'None' }, ...vault.snippets.map((s) => ({ value: s.id, label: s.label }))]" />
         <p class="mt-1 text-xs text-ink-400">Runs automatically after login.</p>
       </div>
       <div>

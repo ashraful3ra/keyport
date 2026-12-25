@@ -10,7 +10,19 @@ import type {
   VaultItem
 } from '@shared/types'
 
-const k = () => window.keyport
+/**
+ * Vue state is made of Proxies, which Electron IPC can't clone ("An object could
+ * not be cloned"). Every argument is turned into plain data before it is sent.
+ */
+function plain<T>(v: T): T {
+  // undefined becomes null so a cleared field (like a host color) still overrides the saved value.
+  return v !== null && typeof v === 'object' ? (JSON.parse(JSON.stringify(v, (_k, x) => (x === undefined ? null : x))) as T) : v
+}
+
+const k = () => {
+  const bridge = window.keyport
+  return { ...bridge, invoke: <T>(channel: string, ...args: unknown[]) => bridge.invoke<T>(channel, ...args.map(plain)) }
+}
 
 export const api = {
   vault: {

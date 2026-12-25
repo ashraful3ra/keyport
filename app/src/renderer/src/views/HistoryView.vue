@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/AppSelect.vue'
 import { computed, ref } from 'vue'
 import { Copy, History, Play, Search, SquareCode, Trash2, EllipsisVertical, Server, TerminalSquare } from 'lucide-vue-next'
 import PageHeader from './PageHeader.vue'
@@ -93,10 +94,7 @@ async function clearAll(): Promise<void> {
           <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" />
           <input v-model="q" class="input w-64 pl-9" placeholder="Search commands" spellcheck="false" />
         </div>
-        <select v-model="hostFilter" class="input w-44">
-          <option value="all">All hosts</option>
-          <option v-for="h in hostOptions" :key="h.id" :value="h.id">{{ h.label }}</option>
-        </select>
+        <div class="w-44"><AppSelect v-model="hostFilter" :options="[{ value: 'all', label: 'All hosts' }, ...hostOptions.map((h) => ({ value: h.id, label: h.label }))]" /></div>
         <button class="btn-ghost text-rose-300 hover:bg-rose-500/10 hover:text-rose-200" @click="clearAll"><Trash2 class="size-4" /> Clear</button>
       </template>
     </PageHeader>

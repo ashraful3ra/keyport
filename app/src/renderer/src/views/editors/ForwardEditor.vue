@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppSelect from '@/components/AppSelect.vue'
 import { computed, reactive, ref } from 'vue'
 import { Trash2 } from 'lucide-vue-next'
 import Drawer from '@/components/Drawer.vue'
@@ -85,10 +86,7 @@ async function remove(): Promise<void> {
     </div>
     <div>
       <label class="label">SSH host</label>
-      <select v-model="form.hostId" class="input">
-        <option value="" disabled>Choose a host…</option>
-        <option v-for="h in vault.hosts" :key="h.id" :value="h.id">{{ h.label || h.address }}</option>
-      </select>
+      <AppSelect v-model="form.hostId" placeholder="Choose a host…" :options="vault.hosts.map((h) => ({ value: h.id, label: h.label || h.address, hint: h.label ? h.address : undefined }))" />
     </div>
     <div class="grid grid-cols-[1fr_110px] gap-3">
       <div>

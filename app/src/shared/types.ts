@@ -41,6 +41,8 @@ export interface Host extends SyncMeta {
   /** Seconds, 0 = off */
   keepAlive?: number
   lastConnectedAt?: number | null
+  /** Operating system seen on the last connect, like 'ubuntu' or 'almalinux'. */
+  os?: string
 }
 
 export interface SshKey extends SyncMeta {
@@ -103,6 +105,8 @@ export interface Settings {
   scrollback: number
   copyOnSelect: boolean
   confirmCloseTab: boolean
+  /** Try again on its own when a connection fails or drops. */
+  autoReconnect: boolean
   /** Colors errors, warnings, IPs, URLs, dates... in plain server output. */
   highlightOutput: boolean
   /** Save commands typed in terminals. */
@@ -137,6 +141,7 @@ export const DEFAULT_SETTINGS: Settings = {
   scrollback: 10000,
   copyOnSelect: false,
   confirmCloseTab: true,
+  autoReconnect: true,
   highlightOutput: true,
   saveHistory: true,
   updates: { check: true, skipped: null, notified: null },

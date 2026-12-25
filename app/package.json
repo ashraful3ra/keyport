@@ -1,7 +1,7 @@
 {
   "name": "keyport",
   "productName": "KeyPort",
-  "version": "0.2.3",
+  "version": "0.2.5",
   "description": "Open source SSH client with end-to-end encrypted cloud sync",
   "main": "./out/main/index.js",
   "author": {
@@ -28,6 +28,7 @@
     "@noble/ciphers": "^2.5.0",
     "hash-wasm": "^4.13.0",
     "node-pty": "^1.1.0",
+    "simple-icons": "^16.41.0",
     "ssh2": "^2.0.0"
   },
   "devDependencies": {

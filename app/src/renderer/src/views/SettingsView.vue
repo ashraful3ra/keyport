@@ -135,6 +135,10 @@ const currentFont = computed(() => fonts.find((f) => s.value.fontFamily.startsWi
             <Toggle :model-value="s.confirmCloseTab" @update:model-value="(v) => set('confirmCloseTab', v)" />
           </div>
           <div class="flex items-center justify-between gap-6 px-6 py-4">
+            <div><p class="font-medium text-ink-100">Reconnect automatically</p><p class="text-xs text-ink-400">When a connection drops or times out, try again up to 6 times</p></div>
+            <Toggle :model-value="s.autoReconnect" @update:model-value="(v) => set('autoReconnect', v)" />
+          </div>
+          <div class="flex items-center justify-between gap-6 px-6 py-4">
             <div><p class="font-medium text-ink-100">Scrollback</p><p class="text-xs text-ink-400">Lines kept in each terminal</p></div>
             <div class="w-52"><AppSelect :model-value="s.scrollback" :options="[1000, 5000, 10000, 50000, 100000].map((n) => ({ value: n, label: `${n.toLocaleString()} lines` }))" @update:model-value="(v) => set('scrollback', v)" /></div>
           </div>

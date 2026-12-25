@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   ChevronRight, Copy, CornerDownLeft, Download, FolderOpen, Folder, Layers, Pencil, Plus, Search, Server,
-  TerminalSquare, Trash2, EllipsisVertical, Zap, Play
+  TerminalSquare, Trash2, EllipsisVertical, Zap
 } from 'lucide-vue-next'
 import HostAvatar from '@/components/HostAvatar.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -57,14 +57,32 @@ function onEnter(): void {
 
 function hostMenu(h: Host): (MenuItem | 'divider')[] {
   return [
-    { label: 'Connect', icon: Play, hint: 'Double-click', action: () => tabs.openHost(h.id) },
-    { label: 'Open SFTP', icon: FolderOpen, action: () => tabs.openHost(h.id, 'sftp') },
+    { label: 'Connect via SSH', icon: TerminalSquare, hint: 'Click', action: () => tabs.openHost(h.id) },
+    { label: 'Connect via SFTP', icon: FolderOpen, action: () => tabs.openHost(h.id, 'sftp') },
     'divider',
-    { label: 'Edit', icon: Pencil, action: () => ui.open({ kind: 'host', id: h.id }) },
+    { label: 'Edit host', icon: Pencil, action: () => ui.open({ kind: 'host', id: h.id }) },
     { label: 'Duplicate', icon: Copy, action: () => duplicate(h) },
+    ...moveItems(h),
     'divider',
     { label: 'Delete', icon: Trash2, danger: true, action: () => removeHost(h) }
   ]
+}
+
+/** "Move to …" entries: one per group, plus taking it out of its group. */
+function moveItems(h: Host): MenuItem[] {
+  const items: MenuItem[] = vault.groups
+    .filter((g) => g.id !== h.groupId)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, 8)
+    .map((g) => ({ label: `Move to ${g.name}`, icon: Folder, action: () => moveTo(h, g.id) }))
+  if (h.groupId && vault.get(h.groupId)) items.push({ label: 'Remove from group', icon: FolderOpen, action: () => moveTo(h, null) })
+  return items
+}
+
+async function moveTo(h: Host, groupId: string | null): Promise<void> {
+  await vault.save<Host>({ type: 'host', id: h.id, groupId })
+  const g = groupId ? vault.get<Group>(groupId) : null
+  ui.toast('success', g ? `Moved to ${g.name}` : 'Removed from group', h.label || h.address)
 }
 
 function groupMenu(g: Group): (MenuItem | 'divider')[] {
@@ -164,7 +182,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         v-if="!vault.hosts.length && !vault.groups.length"
         :icon="Server"
         title="Add your first server"
-        text="Save hosts once and connect with a double-click. Passwords and keys stay encrypted on this computer."
+        text="Save hosts once and connect with one click. Passwords and keys stay encrypted on this computer."
       >
         <button class="btn-primary" @click="newHost"><Plus class="size-4" /> New Host</button>
         <button class="btn-secondary" @click="importConfig"><Download class="size-4" /> Import ~/.ssh/config</button>
@@ -181,7 +199,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               class="flex items-center gap-3 rounded-xl border border-ink-700 bg-ink-800/60 px-3 py-2.5 text-left transition hover:border-ink-500 hover:bg-ink-750"
               @click="tabs.openHost(h.id)"
             >
-              <HostAvatar :label="h.label || h.address" :color="colorFor(h.id, h.color)" size="sm" icon />
+              <HostAvatar :label="h.label || h.address" :color="colorFor(h.id, h.color)" size="sm" icon :os="h.os" />
               <div class="min-w-0">
                 <p class="truncate text-[13px] font-medium text-ink-100">{{ h.label || h.address }}</p>
                 <p class="text-[11px] text-ink-400">{{ timeAgo(h.lastConnectedAt) }}</p>
@@ -222,11 +240,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <Menu v-for="h in hosts" :key="h.id" :items="hostMenu(h)">
               <template #default="{ show }">
                 <div
-                  class="group relative flex cursor-default items-center gap-3.5 rounded-xl border border-ink-700 bg-ink-800 p-3.5 transition hover:-translate-y-px hover:border-ink-500 hover:bg-ink-750 hover:shadow-lg hover:shadow-black/20"
-                  @dblclick="tabs.openHost(h.id)"
+                  class="group relative flex cursor-pointer items-center gap-3.5 rounded-xl border border-ink-700 bg-ink-800 p-3.5 transition select-none hover:-translate-y-px hover:border-ink-500 hover:bg-ink-750 hover:shadow-lg hover:shadow-black/20 active:translate-y-0"
+                  role="button"
+                  tabindex="0"
+                  :title="`Connect to ${h.label || h.address}`"
+                  @click="tabs.openHost(h.id)"
+                  @keydown.enter="tabs.openHost(h.id)"
                   @contextmenu="show"
                 >
-                  <HostAvatar :label="h.label || h.address" :color="colorFor(h.id, h.color)" icon />
+                  <HostAvatar :label="h.label || h.address" :color="colorFor(h.id, h.color)" icon :os="h.os" />
                   <div class="min-w-0 flex-1">
                     <p class="truncate font-semibold text-ink-100">{{ h.label || h.address }}</p>
                     <p class="truncate text-xs text-ink-400">ssh, {{ h.username }}<span v-if="h.port !== 22">, :{{ h.port }}</span></p>
@@ -234,12 +256,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                       <span v-for="t in h.tags.slice(0, 3)" :key="t" class="chip">{{ t }}</span>
                     </div>
                   </div>
-                  <div class="flex items-center gap-0.5 opacity-0 transition group-hover:opacity-100">
-                    <button class="icon-btn size-7" title="Edit" @click.stop="ui.open({ kind: 'host', id: h.id })"><Pencil class="size-3.5" /></button>
-                    <button class="flex size-8 items-center justify-center rounded-lg bg-brand-500 text-ink-950 shadow-lg shadow-brand-500/30 transition hover:brightness-110" title="Connect" @click.stop="tabs.openHost(h.id)">
-                      <Play class="size-3.5" fill="currentColor" />
-                    </button>
-                  </div>
+                  <button class="icon-btn size-8 shrink-0 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100" title="More" @click.stop="show"><EllipsisVertical class="size-4" /></button>
                 </div>
               </template>
             </Menu>

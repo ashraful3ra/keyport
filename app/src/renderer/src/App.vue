@@ -79,7 +79,28 @@ const closeDrawer = () => (ui.drawer = null)
         <VaultView v-show="tabs.activeId === 'vault'" class="absolute inset-0" />
         <div v-for="t in tabs.tabs" v-show="tabs.activeId === t.id" :key="t.id" class="absolute inset-0">
           <SftpTab v-if="t.kind === 'sftp'" :tab="t" :active="tabs.activeId === t.id" />
-          <TerminalTab v-else :tab="t" :active="tabs.activeId === t.id" />
+          <!-- one terminal fills the tab; once split, each pane is a card and the focused one is outlined -->
+          <div v-else class="flex h-full" :class="[t.splitDir === 'col' ? 'flex-col' : 'flex-row', t.panes?.length ? 'gap-2 bg-ink-950 p-2' : '']">
+            <div
+              v-for="(p, i) in [t, ...(t.panes ?? [])]"
+              v-show="!t.zoomId || t.zoomId === p.id"
+              :key="p.id"
+              class="min-h-0 min-w-0 flex-1"
+              :class="t.panes?.length ? ['overflow-hidden rounded-xl border transition-colors', (t.focusId ?? t.id) === p.id ? 'border-brand-500/70 shadow-[0_0_0_1px] shadow-brand-500/20' : 'border-ink-700'] : ''"
+              @focusin="t.focusId = p.id"
+              @mousedown="t.focusId = p.id"
+            >
+              <TerminalTab
+                :tab="p"
+                :active="tabs.activeId === t.id && (!t.zoomId || t.zoomId === p.id)"
+                :pane-of="i ? t.id : undefined"
+                :panes="t.panes?.length ?? 0"
+                :index="t.panes?.length ? i + 1 : 0"
+                :zoomed="t.zoomId === p.id"
+                @zoom="tabs.toggleZoom(t.id, p.id)"
+              />
+            </div>
+          </div>
         </div>
 
         <template v-if="ui.drawer">

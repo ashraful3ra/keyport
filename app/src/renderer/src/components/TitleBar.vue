@@ -61,6 +61,7 @@ function onMiddle(e: MouseEvent, id: string): void {
         <FolderOpen v-if="t.kind === 'sftp'" class="size-3.5 shrink-0 text-ink-400" />
         <TerminalSquare v-else-if="t.kind === 'local'" class="size-3.5 shrink-0 text-ink-400" />
         <span class="truncate">{{ t.title }}</span>
+        <span v-if="t.panes?.length" class="shrink-0 rounded-md bg-brand-500/15 px-1.5 text-[10.5px] font-semibold text-brand-300" :title="`${t.panes.length + 1} panes`">{{ t.panes.length + 1 }}</span>
         <span
           class="ml-0.5 flex size-5 shrink-0 items-center justify-center rounded-md text-ink-400 opacity-0 transition hover:bg-ink-600 hover:text-ink-100 group-hover:opacity-100"
           :class="{ 'opacity-100': tabs.activeId === t.id }"

@@ -4,7 +4,7 @@ import { Terminal, type IMarker } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { SearchAddon } from '@xterm/addon-search'
-import { ChevronDown, ChevronUp, FolderOpen, History, PanelRight, Pencil, RotateCw, Search, SquareCode, TriangleAlert, X } from 'lucide-vue-next'
+import { ChevronDown, ChevronUp, Columns2, Maximize2, Minimize2, FolderOpen, History, PanelRight, Pencil, RotateCw, Rows2, Search, SquareCode, TriangleAlert, X } from 'lucide-vue-next'
 import TerminalPanel, { type PanelView } from '@/components/TerminalPanel.vue'
 import HostAvatar from '@/components/HostAvatar.vue'
 import Menu, { type MenuItem } from '@/components/Menu.vue'
@@ -17,7 +17,8 @@ import { useUi } from '@/stores/ui'
 import { useVault } from '@/stores/vault'
 import { useHistory } from '@/stores/history'
 
-const props = defineProps<{ tab: Tab; active: boolean }>()
+const props = defineProps<{ tab: Tab; active: boolean; /** Set when this terminal is a split pane of that tab. */ paneOf?: string; panes?: number; index?: number; zoomed?: boolean }>()
+const emit = defineEmits<{ zoom: [] }>()
 const settingsStore = useSettings()
 const tabs = useTabs()
 const ui = useUi()
@@ -122,6 +123,21 @@ function togglePanel(view?: PanelView): void {
 }
 
 const offs: (() => void)[] = []
+
+// ---------- automatic reconnect countdown ----------
+const now = ref(Date.now())
+let tick: ReturnType<typeof setInterval> | undefined
+watch(
+  () => props.tab.retry,
+  (r) => {
+    clearInterval(tick)
+    tick = r ? setInterval(() => (now.value = Date.now()), 250) : undefined
+    now.value = Date.now()
+  },
+  { immediate: true }
+)
+const retryIn = computed(() => (props.tab.retry ? Math.max(0, Math.ceil((props.tab.retry.at - now.value) / 1000)) : 0))
+const hostOs = computed(() => vault.get<import('@shared/types').Host>(props.tab.hostId)?.os)
 
 const theme = computed(() => themeById(settingsStore.settings.terminalTheme).theme)
 const s = computed(() => settingsStore.settings)
@@ -261,6 +277,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  clearInterval(tick)
   offs.forEach((o) => o())
   ro?.disconnect()
   term?.dispose()
@@ -328,9 +345,9 @@ function editHost(): void {
   <div class="flex h-full flex-col" :style="{ background: theme.background }">
     <!-- toolbar -->
     <div class="flex h-10 shrink-0 items-center gap-2 border-b border-ink-700/60 bg-ink-900/80 px-3 backdrop-blur">
-      <HostAvatar :label="tab.title" :color="tab.color" size="sm" :icon="tab.kind !== 'local'" />
+      <HostAvatar :label="tab.title" :color="tab.color" size="sm" :icon="tab.kind !== 'local'" :os="hostOs" />
       <div class="min-w-0 leading-tight">
-        <p class="truncate text-[12px] font-semibold text-ink-100">{{ tab.title }}</p>
+        <p class="truncate text-[12px] font-semibold text-ink-100">{{ tab.title }}<span v-if="index" class="ml-1.5 font-normal text-ink-500">#{{ index }}</span></p>
         <p class="truncate text-[10.5px] text-ink-400">{{ tab.subtitle }}</p>
       </div>
       <div class="flex-1" />
@@ -353,13 +370,18 @@ function editHost(): void {
       </div>
       <button v-else class="icon-btn size-7" title="Find (Ctrl+Shift+F)" @click="openSearch"><Search class="size-4" /></button>
 
-      <button class="btn-ghost h-7 px-2 text-[12px]" :class="{ 'bg-brand-500/15 text-brand-300': panelState.open && panelState.view === 'history' }" title="Command history on this host" @click="togglePanel('history')"><History class="size-4" /> History</button>
-      <button class="btn-ghost h-7 px-2 text-[12px]" :class="{ 'bg-brand-500/15 text-brand-300': panelState.open && panelState.view === 'snippets' }" title="Snippets" @click="togglePanel('snippets')"><SquareCode class="size-4" /> Snippets</button>
+      <button v-if="!paneOf" class="btn-ghost h-7 px-2 text-[12px]" :class="{ 'bg-brand-500/15 text-brand-300': panelState.open && panelState.view === 'history' }" title="Command history on this host" @click="togglePanel('history')"><History class="size-4" /><span v-if="!panes">History</span></button>
+      <button v-if="!paneOf" class="btn-ghost h-7 px-2 text-[12px]" :class="{ 'bg-brand-500/15 text-brand-300': panelState.open && panelState.view === 'snippets' }" title="Snippets" @click="togglePanel('snippets')"><SquareCode class="size-4" /><span v-if="!panes">Snippets</span></button>
       <button v-if="tab.kind === 'ssh' && tab.hostId" class="btn-ghost h-7 px-2 text-[12px]" title="Open SFTP for this host" @click="tabs.openHost(tab.hostId, 'sftp')">
-        <FolderOpen class="size-4" /> SFTP
+        <FolderOpen class="size-4" /><span v-if="!panes && !paneOf">SFTP</span>
       </button>
       <button v-if="tab.kind !== 'local'" class="icon-btn size-7" title="Reconnect" @click="tabs.reconnect(tab.id)"><RotateCw class="size-3.5" /></button>
-      <button class="icon-btn size-7" :class="{ 'text-brand-300': panelState.open }" title="Side panel" @click="togglePanel()"><PanelRight class="size-4" /></button>
+      <div class="mx-0.5 h-4 w-px bg-ink-700" />
+      <button class="icon-btn size-7" title="Split right" @click="tabs.split(tab.id, 'row')"><Columns2 class="size-4" /></button>
+      <button class="icon-btn size-7" title="Split down" @click="tabs.split(tab.id, 'col')"><Rows2 class="size-4" /></button>
+      <button v-if="panes" class="icon-btn size-7" :title="zoomed ? 'Restore split' : 'Maximize pane'" @click="emit('zoom')"><component :is="zoomed ? Minimize2 : Maximize2" class="size-4" /></button>
+      <button v-if="!paneOf" class="icon-btn size-7" :class="{ 'text-brand-300': panelState.open }" title="Side panel" @click="togglePanel()"><PanelRight class="size-4" /></button>
+      <button v-else class="icon-btn size-7 hover:text-rose-300" title="Close pane" @click="tabs.closePane(paneOf, tab.id)"><X class="size-4" /></button>
     </div>
 
     <div class="flex min-h-0 flex-1">
@@ -374,7 +396,7 @@ function editHost(): void {
           <div class="flex flex-col items-center">
             <div class="relative">
               <div class="absolute -inset-3 animate-ping rounded-2xl opacity-30" :style="{ background: tab.color }" />
-              <HostAvatar :label="tab.title" :color="tab.color" size="lg" icon />
+              <HostAvatar :label="tab.title" :color="tab.color" size="lg" icon :os="hostOs" />
             </div>
             <p class="mt-6 text-[14px] font-semibold text-ink-100">Connecting to {{ tab.title }}</p>
             <p class="mt-1 text-xs text-ink-400">{{ tab.subtitle }}</p>
@@ -385,21 +407,31 @@ function editHost(): void {
         </div>
       </Transition>
 
-      <div v-if="tab.status === 'error' && !gotData" class="absolute inset-0 flex items-center justify-center bg-ink-900/80 p-6 backdrop-blur-sm">
+      <div v-if="tab.status === 'error' && (!gotData || tab.retry)" class="absolute inset-0 flex items-center justify-center bg-ink-900/80 p-6 backdrop-blur-sm">
         <div class="w-full max-w-md animate-pop rounded-2xl border border-ink-600 bg-ink-800 p-6 text-center shadow-2xl">
           <div class="mx-auto flex size-12 items-center justify-center rounded-full bg-rose-500/15"><TriangleAlert class="size-6 text-rose-400" /></div>
           <p class="mt-4 text-[15px] font-semibold text-ink-100">Could not connect to {{ tab.title }}</p>
           <p class="mt-1.5 text-[13px] leading-relaxed break-words text-ink-300">{{ tab.message }}</p>
+          <div v-if="tab.retry" class="mt-5 rounded-xl border border-ink-600 bg-ink-850 px-4 py-3">
+            <p class="text-[13px] text-ink-200">
+              Trying again in <b class="text-brand-300 tabular-nums">{{ retryIn }}s</b>&nbsp;<span class="text-ink-400">(attempt {{ tab.retry.attempt }} of {{ tab.retry.max }})</span>
+            </p>
+            <div class="mx-auto mt-2.5 h-1 w-40 overflow-hidden rounded-full bg-ink-700">
+              <div class="h-full rounded-full bg-brand-400 transition-[width] duration-300 ease-linear" :style="{ width: `${Math.min(100, Math.max(0, 100 - ((tab.retry.at - now) / tab.retry.delay) * 100))}%` }" />
+            </div>
+          </div>
           <div class="mt-6 flex justify-center gap-2">
-            <button class="btn-ghost" @click="tabs.close(tab.id, true)">Close</button>
+            <button v-if="tab.retry" class="btn-ghost" @click="tabs.stopRetry(tab.id)">Stop trying</button>
+            <button v-else-if="paneOf" class="btn-ghost" @click="tabs.closePane(paneOf, tab.id)">Close pane</button>
+            <button v-else class="btn-ghost" @click="tabs.close(tab.id, true)">Close</button>
             <button v-if="tab.hostId" class="btn-secondary" @click="editHost"><Pencil class="size-3.5" /> Edit host</button>
-            <button class="btn-primary" @click="tabs.reconnect(tab.id)"><RotateCw class="size-3.5" /> Retry</button>
+            <button class="btn-primary" @click="tabs.reconnect(tab.id)"><RotateCw class="size-3.5" /> {{ tab.retry ? 'Retry now' : 'Retry' }}</button>
           </div>
         </div>
       </div>
     </div>
     <TerminalPanel
-      v-if="panelState.open"
+      v-if="panelState.open && !paneOf"
       v-model:view="panelState.view"
       :host-id="tab.hostId"
       :live="isLive"

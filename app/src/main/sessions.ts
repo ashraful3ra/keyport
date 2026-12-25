@@ -50,6 +50,44 @@ function markConnected(host?: Host): void {
   send('vault:changed', null)
 }
 
+/**
+ * Reads /etc/os-release (or uname) once the shell is up, so the host shows its
+ * distribution's logo. It runs on a separate channel and never touches the shell.
+ */
+function detectOs(client: Client, host?: Host): void {
+  if (!host) return
+  const cmd = 'cat /etc/os-release 2>/dev/null || uname -s'
+  client.exec(cmd, (err, ch) => {
+    if (err) return
+    let out = ''
+    const timer = setTimeout(() => ch.close(), 8000)
+    ch.on('data', (d: Buffer) => {
+      if (out.length < 8192) out += d.toString('utf8')
+    })
+    ch.on('close', () => {
+      clearTimeout(timer)
+      const os = parseOs(out)
+      const current = vault.get<Host>(host.id)
+      if (!os || current?.type !== 'host' || current.os === os) return
+      vault.upsert({ type: 'host', id: current.id, os })
+      send('vault:changed', null)
+    })
+  })
+}
+
+export function parseOs(text: string): string | undefined {
+  const field = (k: string) => text.match(new RegExp(`^${k}=["']?([^"'\\n]*)`, 'm'))?.[1]?.trim().toLowerCase()
+  const id = field('ID')
+  if (id) {
+    const like = field('ID_LIKE') ?? ''
+    return /^[a-z0-9._-]{1,40}$/.test(id) ? (like ? `${id}:${like.split(/\s+/)[0]}` : id) : undefined
+  }
+  const u = text.trim().split('\n')[0]?.toLowerCase()
+  if (u === 'darwin') return 'macos'
+  if (u === 'freebsd' || u === 'openbsd' || u === 'linux') return u
+  return undefined
+}
+
 // ---------- SSH terminal ----------
 
 export async function openSsh(opts: ConnectOptions): Promise<void> {
@@ -84,6 +122,7 @@ export async function openSsh(opts: ConnectOptions): Promise<void> {
       })
       status(s.id, 'connected')
       markConnected(host)
+      detectOs(client, host)
 
       const snippet = vault.get<Snippet>(host?.startupSnippetId)
       if (snippet) stream.write(snippet.script.replace(/\r?\n/g, '\r') + '\r')

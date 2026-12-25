@@ -104,7 +104,7 @@ function newKey(): void {
 <template>
   <Drawer :title="existing ? 'Edit host' : 'New host'" :subtitle="existing ? `${existing.username}@${existing.address}` : 'Save a server to connect in one click'" @close="emit('close')">
     <div class="flex items-center gap-4 rounded-xl border border-ink-700 bg-ink-800/70 p-4">
-      <HostAvatar :label="form.label || form.address || 'New'" :color="previewColor" size="lg" icon />
+      <HostAvatar :label="form.label || form.address || 'New'" :color="previewColor" size="lg" icon :os="existing?.os" />
       <div class="min-w-0">
         <p class="truncate text-[15px] font-semibold text-ink-100">{{ form.label || form.address || 'New host' }}</p>
         <p class="truncate text-xs text-ink-400">ssh {{ form.username || 'user' }}@{{ form.address || 'hostname' }}{{ form.port !== 22 ? ` -p ${form.port}` : '' }}</p>

@@ -15,7 +15,8 @@ files:
   - "!**/node_modules/**/*.{c,cc,cpp,h,gyp,gypi,o,a,mk,lib,pdb,tlog,ilk}"
   - "!**/node_modules/**/build/Release/obj.target/**"
   - "!**/node_modules/**/build/Release/.deps/**"
-  - "!**/node_modules/node-pty/prebuilds/{darwin,win32}-*/**"
+  - "!**/node_modules/node-pty/prebuilds/darwin-*/**"
+  - "!**/node_modules/node-pty/prebuilds/win32-arm64/**"
   - "!**/node_modules/node-pty/third_party/**"
   - "!**/node_modules/node-pty/deps/**"
   - "!**/node_modules/ssh2/lib/protocol/crypto/build/**"
@@ -29,6 +30,8 @@ npmRebuild: false
 afterPack: build/after-pack.cjs
 
 linux:
+  files:
+    - "!**/node_modules/node-pty/prebuilds/win32-*/**"
   executableName: keyport
   syncDesktopName: true
   icon: build/icons
@@ -80,3 +83,38 @@ rpm:
 
 appImage:
   artifactName: ${productName}-${version}-${arch}.AppImage
+
+win:
+  # Windows uses node-pty's prebuilt ConPTY binaries, not the Linux builds.
+  files:
+    - "!**/node_modules/node-pty/build/**"
+    - "!**/node_modules/cpu-features/build/**"
+  executableName: KeyPort
+  icon: build/icon.ico
+  legalTrademarks: KeyPort
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: KeyPort
+  uninstallDisplayName: KeyPort
+  artifactName: KeyPort-Setup-${version}.exe
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerSidebar: build/installer/sidebar.bmp
+  uninstallerSidebar: build/installer/sidebar.bmp
+  installerHeader: build/installer/header.bmp
+  include: build/installer/installer.nsh
+  deleteAppDataOnUninstall: false
+
+portable:
+  artifactName: KeyPort-${version}-portable.exe

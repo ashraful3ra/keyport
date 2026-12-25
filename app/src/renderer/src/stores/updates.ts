@@ -50,7 +50,7 @@ export const useUpdates = defineStore('updates', () => {
   async function install(): Promise<void> {
     error.value = ''
     received.value = total.value = 0
-    phase.value = info.value?.asset && ['appimage', 'deb', 'rpm'].includes(info.value.kind) ? 'downloading' : 'idle'
+    phase.value = info.value?.asset && ['appimage', 'deb', 'rpm', 'nsis'].includes(info.value.kind) ? 'downloading' : 'idle'
     try {
       const restart = await api.update.install()
       phase.value = restart ? 'ready' : 'idle'

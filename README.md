@@ -4,7 +4,7 @@
 
 # KeyPort
 
-**A free and open source SSH client for Linux.**<br/>
+**A free and open source SSH client for Linux and Windows.**<br/>
 Save your servers, connect in one click, move files over SFTP, run tunnels, reuse snippets and find any command you ran before.
 
 [![Release](https://img.shields.io/github/v/release/ashraful3ra/keyport?color=17c8ae)](https://github.com/ashraful3ra/keyport/releases/latest)
@@ -118,12 +118,15 @@ Download the file for your system from the [**latest release**](https://github.c
 | AlmaLinux, Rocky, RHEL 8+, Fedora | `keyport-x.y.z.x86_64.rpm` | `sudo dnf install ./keyport-*.x86_64.rpm` |
 | Any distro | `KeyPort-x.y.z-x86_64.AppImage` | `chmod +x KeyPort-*.AppImage && ./KeyPort-*.AppImage` |
 | Any distro (portable) | `keyport-x.y.z.tar.gz` | extract and run `./keyport` |
+| **Windows 10/11** (installer) | `KeyPort-Setup-x.y.z.exe` | run it; installs for your user, no admin needed |
+| **Windows 10/11** (portable) | `KeyPort-x.y.z-portable.exe` | run it from anywhere, nothing is installed |
 
 **Notes**
 
 - `.deb` and `.rpm` are recommended: they add KeyPort to your app menu and keep Chromium's full sandbox (they install an AppArmor profile for Ubuntu 24.04+).
 - The AppImage needs FUSE 2. On Ubuntu 22.04+: `sudo apt install libfuse2t64` (or `libfuse2` on older releases). On distros that block unprivileged user namespaces, the AppImage starts with `--no-sandbox`.
-- To keep the vault encrypted you need a keyring service. GNOME and KDE already have one. On minimal systems, install `gnome-keyring`.
+- **Windows**: the `.exe` files aren't code-signed yet, so SmartScreen may say "Windows protected your PC". Click **More info → Run anyway**. On Windows the vault is encrypted with Windows Data Protection (DPAPI), the local terminal opens PowerShell, and agent auth uses the Windows OpenSSH agent.
+- To keep the vault encrypted on Linux you need a keyring service. GNOME and KDE already have one. On minimal systems, install `gnome-keyring`.
 
 **Updating**: from 0.2.0 on, KeyPort tells you when a new version is out and updates itself in one click. Versions 0.1.0 and 0.1.1 don't have the updater, so install 0.2.0 or later once by hand.
 
@@ -207,7 +210,7 @@ docs/                sync protocol, screenshots
 - [x] **End-to-end encrypted cloud sync** ([how it works](docs/SYNC.md))
 - [ ] Split panes
 - [ ] Jump hosts (ProxyJump)
-- [ ] Windows build
+- [x] Windows build (installer and portable)
 - [ ] Android app (Kotlin + Jetpack Compose) that syncs with the same vault
 - [ ] macOS build
 

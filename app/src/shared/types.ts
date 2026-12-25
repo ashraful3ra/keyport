@@ -201,7 +201,7 @@ export interface ConnectOptions {
   adhoc?: { address: string; port: number; username: string }
 }
 
-export type InstallKind = 'appimage' | 'deb' | 'rpm' | 'tar' | 'dev'
+export type InstallKind = 'appimage' | 'deb' | 'rpm' | 'tar' | 'nsis' | 'portable' | 'dev'
 
 export interface UpdateInfo {
   version: string

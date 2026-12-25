@@ -1,7 +1,7 @@
 {
   "name": "keyport",
   "productName": "KeyPort",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Open source SSH client with end-to-end encrypted cloud sync",
   "main": "./out/main/index.js",
   "author": {
@@ -20,6 +20,7 @@
     "dist:appimage": "electron-vite build && KEYPORT_APPIMAGE=1 electron-builder --linux AppImage",
     "dist:deb": "electron-vite build && electron-builder --linux deb",
     "dist:rpm": "electron-vite build && electron-builder --linux rpm",
+    "dist:win": "electron-vite build && electron-builder --win nsis portable",
     "native:linux": "bash scripts/build-native-linux.sh",
     "dev:nosandbox": "electron-vite dev --noSandbox"
   },

@@ -11,9 +11,9 @@ const tabs = useTabs()
 
 const busy = computed(() => up.phase === 'downloading' || up.phase === 'installing')
 const live = computed(() => tabs.tabs.filter((t) => t.status === 'connected' || t.status === 'connecting').length)
-const oneClick = computed(() => !!up.info?.asset && ['appimage', 'deb', 'rpm'].includes(up.info.kind))
+const oneClick = computed(() => !!up.info?.asset && ['appimage', 'deb', 'rpm', 'nsis'].includes(up.info.kind))
 const kindLabel = computed(
-  () => ({ appimage: 'AppImage', deb: '.deb package', rpm: '.rpm package', tar: '.tar.gz archive', dev: 'development build' })[up.info?.kind ?? 'dev']
+  () => ({ appimage: 'AppImage', deb: '.deb package', rpm: '.rpm package', tar: '.tar.gz archive', nsis: 'Windows installer', portable: 'portable .exe', dev: 'development build' })[up.info?.kind ?? 'dev']
 )
 const date = computed(() => (up.info ? new Date(up.info.publishedAt).toLocaleDateString(undefined, { dateStyle: 'medium' }) : ''))
 
@@ -112,7 +112,7 @@ function close(): void {
             {{ up.info.kind === 'appimage' ? 'Replacing the AppImage…' : 'Installing. Enter your password in the system prompt…' }}
           </p>
           <div v-else-if="up.phase === 'ready'" class="flex items-center justify-between gap-4">
-            <p class="flex items-center gap-2 text-[13px] text-emerald-300"><CircleCheck class="size-4" /> KeyPort {{ up.info.version }} is installed.</p>
+            <p class="flex items-center gap-2 text-[13px] text-emerald-300"><CircleCheck class="size-4" /> {{ up.info.kind === 'nsis' ? `KeyPort ${up.info.version} is ready. It installs when KeyPort restarts.` : `KeyPort ${up.info.version} is installed.` }}</p>
             <button class="btn-primary" @click="up.restart()"><RotateCw class="size-4" /> Restart now</button>
           </div>
           <template v-else>

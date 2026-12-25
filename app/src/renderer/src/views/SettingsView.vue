@@ -18,6 +18,7 @@ const vault = useVault()
 const ui = useUi()
 const s = computed(() => store.settings)
 const vaultPath = ref('')
+const isWindows = window.keyport.platform === 'win32'
 const version = ref('')
 const updates = useUpdates()
 
@@ -174,7 +175,8 @@ const currentFont = computed(() => fonts.find((f) => s.value.fontFamily.startsWi
             <Lock v-if="vault.encrypted" class="size-4 text-emerald-400" /><LockOpen v-else class="size-4 text-amber-400" /> Local vault
           </h2>
           <p class="mt-2 text-[13px] leading-relaxed text-ink-300">
-            <template v-if="vault.encrypted">Your hosts, passwords and keys are encrypted with the system keyring (GNOME Keyring or KWallet).</template>
+            <template v-if="vault.encrypted && isWindows">Your hosts, passwords and keys are encrypted with Windows Data Protection, tied to your Windows account.</template>
+            <template v-else-if="vault.encrypted">Your hosts, passwords and keys are encrypted with the system keyring (GNOME Keyring or KWallet).</template>
             <template v-else>No system keyring was found, so the vault is a file only your user can read. Install <code class="chip">gnome-keyring</code> or KWallet to encrypt it.</template>
           </p>
           <p class="mt-2 font-mono text-[11px] text-ink-500 select-text">{{ vaultPath }}</p>

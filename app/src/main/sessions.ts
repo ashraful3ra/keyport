@@ -103,8 +103,9 @@ export async function openSsh(opts: ConnectOptions): Promise<void> {
 // ---------- local terminal ----------
 
 export function openLocal(sessionId: string, cols: number, rows: number): void {
-  const shell = process.env.SHELL || (existsSync('/bin/bash') ? '/bin/bash' : '/bin/sh')
-  const p = pty.spawn(shell, ['-l'], {
+  const win = process.platform === 'win32'
+  const shell = win ? 'powershell.exe' : process.env.SHELL || (existsSync('/bin/bash') ? '/bin/bash' : '/bin/sh')
+  const p = pty.spawn(shell, win ? ['-NoLogo'] : ['-l'], {
     name: 'xterm-256color',
     cols,
     rows,

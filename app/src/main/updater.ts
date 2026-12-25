@@ -19,6 +19,8 @@ let emit: Emit = () => {}
 let onOpen: OnOpen = () => {}
 let latest: UpdateInfo | null = null
 let busy = false
+/** Downloaded Windows installer to run when the app restarts. */
+let pendingInstaller: string | null = null
 let timer: NodeJS.Timeout | null = null
 let firstTimer: NodeJS.Timeout | null = null
 
@@ -44,6 +46,7 @@ export function isNewer(candidate: string, current: string): boolean {
 /** How this copy of KeyPort was installed, so the update uses the same format. */
 export function installKind(): InstallKind {
   if (!app.isPackaged) return 'dev'
+  if (process.platform === 'win32') return process.env.PORTABLE_EXECUTABLE_FILE ? 'portable' : 'nsis'
   const appImage = process.env.APPIMAGE
   if (appImage && existsSync(appImage)) return 'appimage'
   if (process.execPath.startsWith('/opt/')) {
@@ -58,6 +61,8 @@ const ASSET_PATTERN: Record<InstallKind, RegExp | null> = {
   deb: /_amd64\.deb$/,
   rpm: /\.x86_64\.rpm$/,
   tar: /\.tar\.gz$/,
+  nsis: /^KeyPort-Setup-.*\.exe$/,
+  portable: /-portable\.exe$/,
   dev: null
 }
 
@@ -184,7 +189,7 @@ function which(cmd: string): boolean {
 export async function install(): Promise<boolean> {
   const info = latest
   if (!info) throw new Error('No update is available.')
-  if (!info.asset || info.kind === 'tar' || info.kind === 'dev') {
+  if (!info.asset || info.kind === 'tar' || info.kind === 'portable' || info.kind === 'dev') {
     await shell.openExternal(info.url)
     return false
   }
@@ -213,6 +218,13 @@ export async function install(): Promise<boolean> {
     await mkdir(dir, { recursive: true })
     const file = join(dir, info.asset.name)
     await download(info, file)
+
+    if (info.kind === 'nsis') {
+      // The installer runs on restart, after this instance has quit.
+      pendingInstaller = file
+      return true
+    }
+
     emit('update:progress', { phase: 'installing' })
     try {
       if (info.kind === 'deb') {
@@ -234,6 +246,12 @@ export async function install(): Promise<boolean> {
 }
 
 export function restart(): void {
+  if (pendingInstaller) {
+    // Silent per-user install, then the installer starts the new version.
+    spawn(pendingInstaller, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore' }).unref()
+    app.quit()
+    return
+  }
   const appImage = process.env.APPIMAGE
   if (appImage && existsSync(appImage)) {
     // app.relaunch() runs its helper from inside the old AppImage mount, which goes away on quit.

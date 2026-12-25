@@ -133,11 +133,16 @@ export function connectClient(t: Target, signal?: AbortSignal): Promise<Client> 
       if (t.key.passphrase) config.passphrase = t.key.passphrase
       if (t.password) config.password = t.password
     } else if (t.auth === 'agent') {
-      const sock = process.env.SSH_AUTH_SOCK
-      if (!sock || !existsSync(sock)) {
-        return reject(new Error('SSH agent not found. Is ssh-agent running (SSH_AUTH_SOCK)?'))
+      if (process.platform === 'win32') {
+        // Windows OpenSSH agent service, or Pageant through SSH_AUTH_SOCK=pageant.
+        config.agent = process.env.SSH_AUTH_SOCK || '\\\\.\\pipe\\openssh-ssh-agent'
+      } else {
+        const sock = process.env.SSH_AUTH_SOCK
+        if (!sock || !existsSync(sock)) {
+          return reject(new Error('SSH agent not found. Is ssh-agent running (SSH_AUTH_SOCK)?'))
+        }
+        config.agent = sock
       }
-      config.agent = sock
     }
 
     client.on('keyboard-interactive', (_name, _instr, _lang, prompts, finish) => {

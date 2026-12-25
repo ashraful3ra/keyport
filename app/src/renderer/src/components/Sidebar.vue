@@ -92,7 +92,7 @@ function go(id: Section): void {
       </nav>
 
       <div class="flex items-center justify-between gap-2 border-t border-ink-700/80 px-2.5 pt-3 text-[11px] whitespace-nowrap text-ink-500">
-        <span class="flex items-center gap-1.5" :title="vault.encrypted ? 'Vault encrypted with the system keyring' : 'No system keyring found: vault is stored as a private file'">
+        <span class="flex items-center gap-1.5" :title="vault.encrypted ? 'Vault encrypted on this computer' : 'No system keyring found: vault is stored as a private file'">
           <Lock v-if="vault.encrypted" class="size-3 text-emerald-400/80" />
           <LockOpen v-else class="size-3 text-amber-400/80" />
           {{ vault.encrypted ? 'Encrypted' : 'Not encrypted' }}

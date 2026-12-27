@@ -151,7 +151,9 @@ function options() {
     cursorStyle: s.value.cursorStyle,
     cursorBlink: s.value.cursorBlink,
     scrollback: s.value.scrollback,
-    theme: theme.value
+    // xterm sizes its scrollbar from the overview ruler width (14px by default)
+    overviewRuler: { width: 8 },
+    theme: { ...theme.value, overviewRulerBorder: 'transparent' }
   }
 }
 
@@ -232,10 +234,14 @@ onMounted(async () => {
     if (e.type !== 'keydown') return true
     const k = e.key.toLowerCase()
     if (e.ctrlKey && e.shiftKey && k === 'c') {
+      e.preventDefault()
       copySelection()
       return false
     }
     if (e.ctrlKey && e.shiftKey && k === 'v') {
+      // Chromium also fires its own paste event for Ctrl+Shift+V, and xterm
+      // would paste that too: stop it so the text goes in once.
+      e.preventDefault()
       void paste()
       return false
     }

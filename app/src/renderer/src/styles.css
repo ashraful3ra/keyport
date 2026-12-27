@@ -122,6 +122,35 @@ textarea.input {
 .xterm .xterm-scrollable-element {
   background-color: transparent !important;
 }
-.xterm .xterm-scrollable-element .scrollbar .slider {
-  border-radius: 4px;
+/* Terminal scrollbar: xterm draws its own; the native one behind it is hidden */
+.xterm .xterm-viewport {
+  scrollbar-width: none;
+}
+.xterm .xterm-viewport::-webkit-scrollbar {
+  display: none;
+}
+.xterm .xterm-scrollable-element > .scrollbar > .scra,
+.xterm .xterm-scrollable-element > .shadow,
+.xterm .xterm-decoration-overview-ruler {
+  display: none;
+}
+.xterm .xterm-scrollable-element > .scrollbar.vertical {
+  background: transparent !important;
+}
+.xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
+  left: 2px !important;
+  width: 4px !important;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-ink-400) 45%, transparent) !important;
+  transition: width 0.15s ease, left 0.15s ease, background-color 0.15s ease;
+}
+.xterm .xterm-scrollable-element > .scrollbar.vertical:hover > .slider {
+  left: 1px !important;
+  width: 6px !important;
+  background: color-mix(in oklab, var(--color-ink-300) 65%, transparent) !important;
+}
+.xterm .xterm-scrollable-element > .scrollbar.vertical > .slider.active {
+  left: 1px !important;
+  width: 6px !important;
+  background: var(--color-brand-400) !important;
 }

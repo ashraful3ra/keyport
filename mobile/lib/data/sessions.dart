@@ -185,7 +185,7 @@ class Session extends ChangeNotifier {
         return p;
       }
 
-      final socket = await SSHSocket.connect(
+      final socket = await NoDelaySocket.connect(
         address,
         port,
         timeout: const Duration(seconds: 12),
@@ -387,4 +387,40 @@ class SessionManager extends ChangeNotifier {
     sessions.remove(s);
     notifyListeners();
   }
+}
+
+/// A plain TCP socket for dartssh2 with Nagle's algorithm turned off, so
+/// each keystroke is sent at once instead of waiting for the previous packet
+/// to be acknowledged (OpenSSH does the same for interactive sessions).
+class NoDelaySocket implements SSHSocket {
+  NoDelaySocket._(this._socket);
+  final Socket _socket;
+
+  static Future<NoDelaySocket> connect(
+    String host,
+    int port, {
+    Duration? timeout,
+  }) async {
+    final s = await Socket.connect(host, port, timeout: timeout);
+    s.setOption(SocketOption.tcpNoDelay, true);
+    return NoDelaySocket._(s);
+  }
+
+  @override
+  Stream<Uint8List> get stream => _socket;
+
+  @override
+  StreamSink<List<int>> get sink => _socket;
+
+  @override
+  Future<void> get done => _socket.done;
+
+  @override
+  Future<void> close() => _socket.close();
+
+  @override
+  void destroy() => _socket.destroy();
+
+  @override
+  Future<void> flush() => _socket.flush();
 }

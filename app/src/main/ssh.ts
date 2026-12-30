@@ -164,6 +164,10 @@ export function connectClient(t: Target, signal?: AbortSignal): Promise<Client> 
     }
 
     client.once('ready', () => {
+      // Send keystrokes right away. With Nagle's algorithm on (Node's default)
+      // each small packet waits for the previous one to be acknowledged, so
+      // typing and backspace lag. OpenSSH turns it off for interactive sessions.
+      client.setNoDelay(true)
       if (finish()) resolve(client)
     })
     client.on('error', (err: Error & { level?: string }) => {
